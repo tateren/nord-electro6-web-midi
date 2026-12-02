@@ -34,13 +34,27 @@ function fakeMidi() {
 
 const EMPTY = "MEASURED.length = 0;"; // 実測なしの状態を再現する
 
-async function load(extra) {
-  const midi = fakeMidi();
+// 最小限の実装（WebMIDIBrowser などのポリフィルを想定）: values() は next() だけを持つ反復子を返し、
+// get() と size はなく、requestMIDIAccess は引数がないと失敗する
+function minimalMidi() {
+  const m = fakeMidi();
+  for (const p of m.access.outputs.values()) p.id = 1; // id が数値の実装もある
+  for (const p of m.access.inputs.values()) p.id = 2;
+  const minimalMap = map => ({
+    values() { const it = [...map.values()]; let i = 0; return { next: () => i < it.length ? { value: it[i++], done: false } : { value: undefined, done: true } }; },
+  });
+  m.access = { inputs: minimalMap(m.access.inputs), outputs: minimalMap(m.access.outputs), onstatechange: null };
+  m.request = async opts => { if (!opts) throw new TypeError("options required"); return m.access; };
+  return m;
+}
+
+async function load(extra, midiFactory = fakeMidi) {
+  const midi = midiFactory();
   const dom = await JSDOM.fromFile(HTML, {
     runScripts: "dangerously",
     resources: new PatchedLoader(extra), // <script src="cc-map.js"> を file:// から読む
     beforeParse(w) {
-      w.navigator.requestMIDIAccess = async () => midi.access;
+      w.navigator.requestMIDIAccess = midi.request || (async () => midi.access);
       w.requestAnimationFrame = fn => setTimeout(fn, 0);
     },
   });
@@ -213,4 +227,15 @@ test("ドローバーのスライダーは 0 が上（direction: ltr）", () => 
   const rule = fs.readFileSync(HTML, "utf8").match(/\.db input\[type=range\]\{([^}]*)\}/)[1];
   assert.match(rule, /writing-mode:vertical-lr/);
   assert.match(rule, /direction:ltr/);
+});
+
+test("最小限の MIDIAccess（next() だけの反復子、get / size なし）でも接続・送受信できる", async () => {
+  const { $, midi } = await load(undefined, minimalMidi);
+  assert.equal($("selOut").value, "1");
+  assert.equal($("selIn").value, "2");
+  assert.match($("status").textContent, /出力: Nord Electro 6 MIDI Out/);
+  $("dbZero").click();
+  assert.deepEqual(midi.sent[0], [0xb0, 16, 0]);
+  midi.input.onmidimessage({ data: new Uint8Array([0xb0, 16, 64]) });
+  assert.equal($("rack").querySelector("input").value, "64");
 });

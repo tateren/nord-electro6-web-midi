@@ -368,32 +368,44 @@ function saveCsv(){
 }
 
 // ---- 接続 ----
+// Chrome などの標準実装に加え、iPad の WebMIDIBrowser のようなポリフィルでも動くよう、
+// MIDIAccess は最小限の使い方にとどめる: values() の next() で列挙し、get() と size は使わない。
+// ポートの id は数値のこともあるので、文字列にして比べる。
+function portList(map){
+  const list=[], it=map.values();
+  for(let o=it.next(); !o.done; o=it.next()) list.push(o.value);
+  return list;
+}
+const findPort = (map, id) => id ? portList(map).find(p=>String(p.id)===id) || null : null;
 function fillSelect(sel, ports, prev){
   sel.innerHTML="";
   const none=document.createElement("option"); none.value=""; none.textContent=ports.length?"選択してください":"ポートがありません"; sel.appendChild(none);
-  ports.forEach(p=>{ const o=document.createElement("option"); o.value=p.id; o.textContent=p.name||p.id; sel.appendChild(o); });
-  if(prev && ports.some(p=>p.id===prev)) sel.value=prev;
-  else { const n=ports.find(p=>/nord/i.test(p.name||"")); if(n) sel.value=n.id; }
+  ports.forEach(p=>{ const o=document.createElement("option"); o.value=String(p.id); o.textContent=p.name||String(p.id); sel.appendChild(o); });
+  if(prev && ports.some(p=>String(p.id)===prev)) sel.value=prev;
+  else { const n=ports.find(p=>/nord/i.test(p.name||"")); if(n) sel.value=String(n.id); }
 }
 function bindPorts(){
-  out = $("selOut").value ? access.outputs.get($("selOut").value) : null;
+  out = findPort(access.outputs, $("selOut").value);
   if(inp) inp.onmidimessage=null;
-  inp = $("selIn").value ? access.inputs.get($("selIn").value) : null;
+  inp = findPort(access.inputs, $("selIn").value);
   if(inp) inp.onmidimessage=onMsg;
   setStatus("出力: "+(out?out.name:"未選択")+" / 入力: "+(inp?inp.name:"未選択"));
 }
 function refreshPorts(){
-  fillSelect($("selOut"), [...access.outputs.values()], $("selOut").value);
-  fillSelect($("selIn"),  [...access.inputs.values()],  $("selIn").value);
-  bindPorts();
+  try{
+    const outs=portList(access.outputs), ins=portList(access.inputs);
+    fillSelect($("selOut"), outs, $("selOut").value);
+    fillSelect($("selIn"),  ins,  $("selIn").value);
+    bindPorts();
+    if(!outs.length && !ins.length) setStatus("MIDI ポートが見つかりません。Nord Electro 6 を接続して電源を入れ、もう一度お試しください。", true);
+  }catch(e){ setStatus("ポートの一覧を取得できませんでした（"+e.name+": "+e.message+"）。", true); }
 }
 async function connect(){
-  if(!navigator.requestMIDIAccess){ setStatus("このブラウザは Web MIDI に対応していません。Chrome、Edge、または Firefox 108 以降で開いてください。", true); return; }
-  try{ access = await navigator.requestMIDIAccess(); }
-  catch(e){ setStatus("MIDI へのアクセスが許可されませんでした（"+e.message+"）。ブラウザの許可設定を確認してください。", true); return; }
+  if(!navigator.requestMIDIAccess){ setStatus("このブラウザは Web MIDI に対応していません。Chrome、Edge、Firefox 108 以降、または iPad の WebMIDIBrowser で開いてください。", true); return; }
+  try{ access = await navigator.requestMIDIAccess({sysex:false}); }
+  catch(e){ setStatus("MIDI へのアクセスが許可されませんでした（"+e.name+": "+e.message+"）。ブラウザの許可設定を確認してください。", true); return; }
   access.onstatechange=refreshPorts;
   refreshPorts();
-  if(!access.outputs.size && !access.inputs.size) setStatus("MIDI ポートが見つかりません。Nord Electro 6 を USB で接続して電源を入れ、もう一度お試しください。", true);
 }
 
 // ---- 初期化 ----
