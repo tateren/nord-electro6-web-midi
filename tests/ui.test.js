@@ -32,6 +32,8 @@ function fakeMidi() {
   return { sent, input, access };
 }
 
+const EMPTY = "MEASURED.length = 0;"; // 実測なしの状態を再現する
+
 async function load(extra) {
   const midi = fakeMidi();
   const dom = await JSDOM.fromFile(HTML, {
@@ -91,7 +93,7 @@ test("受信した CC が集計・CSV 名・スライダーに反映される", 
 });
 
 test("実測がないときは「仮」の表示と 8 等分の換算", async () => {
-  const { $ } = await load();
+  const { $ } = await load(EMPTY);
   assert.equal($("snapSrc").textContent, "仮の換算: 0〜127 を 8 等分");
   assert.equal($("rack").querySelectorAll(".badge.m").length, 0);
   assert.equal($("rack").querySelectorAll(".badge").length, 9);
@@ -100,7 +102,7 @@ test("実測がないときは「仮」の表示と 8 等分の換算", async ()
 
 test("ダミー実測（steps / states）が UI に反映される", async () => {
   const steps = [0, 10, 20, 40, 60, 80, 100, 115, 127];
-  const extra = `
+  const extra = EMPTY + `
     MEASURED.push({cc:16, date:"2000-01-01", os:"test", model:"dummy", ch:1, op:"t", steps:${JSON.stringify(steps)}, source:"test"});
     MEASURED.push({cc:14, date:"2000-01-01", os:"test", model:"dummy", ch:1, op:"t", states:{"B3":0,"Vox":30}, source:"test"});
     MEASURED.push({cc:9,  date:"2000-01-01", os:"test", model:"dummy", ch:1, op:"t", states:{"OFF":0,"ON":64}, source:"test"});`;
@@ -129,11 +131,27 @@ test("ダミー実測（steps / states）が UI に反映される", async () =>
 });
 
 test("実測がないときのスナップは初版と同じ値になる（0〜127 全部）", async () => {
-  const { w, $ } = await load();
+  const { w, $ } = await load(EMPTY);
   $("snap").checked = true;
   const r = $("rack").querySelector("input");
   for (let v = 0; v < 128; v++) {
     r.value = String(v); r.dispatchEvent(new w.Event("input"));
     assert.equal(+r.value, Math.round(Math.round(v / 127 * 8) * 127 / 8), "入力 " + v);
   }
+});
+
+test("2026-12-03 の実測（ドローバー 0,16,…,112,127）がスナップに使われる", async () => {
+  const { w, $ } = await load();
+  assert.equal($("snapSrc").textContent, "実測の対応表");
+  assert.equal($("rack").querySelectorAll(".badge.m").length, 9);
+  $("snap").checked = true;
+  const inputs = [...$("rack").querySelectorAll("input")];
+  for (const r of inputs) {
+    for (const [v, want, st] of [[85, 80, 5], [100, 96, 6], [110, 112, 7], [120, 127, 8], [7, 0, 0]]) {
+      r.value = String(v); r.dispatchEvent(new w.Event("input"));
+      assert.equal(+r.value, want, "入力 " + v);
+      assert.equal(r.parentNode.querySelector(".step").textContent, "段 " + st);
+    }
+  }
+  assert.ok($("hyp").textContent.includes("実測で否定"));
 });
