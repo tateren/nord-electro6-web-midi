@@ -5,9 +5,14 @@
 - [ ] **ドローバーの CC 値と 0〜8 段の対応**
   - 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1: 受信した値は 0, 16, 32, 48, 64, 80, 96, 112, 127 の 9 種でした。仮の 8 等分(5〜7 段が 79, 95, 111)とは違います([measurements/2026-12-03_drawbar-all-steps.csv](measurements/2026-12-03_drawbar-all-steps.csv))。
   - 残り: 値を小さい順に段へ当てた対応を確かめる(例: 3 段にして 48 が届くか)。
-- [ ] **Amp/Spkr Drive の CC 番号**(EN p.33 は 117、JP p.29 は 101): DRIVE ノブを回して、届く CC を見る
-- [ ] **プログラムの Bank LSB / PC**(EN p.26 は LSB 0〜3・PC 0〜127、JP p.24 は LSB 0〜25・PC 0〜15): プログラムを切り替えて、届く値を見る
-- [ ] **バンク内の PC と表示番号 11〜44 の並び**: PC を送って画面の表示を見る
+- [x] **Amp/Spkr Drive の CC 番号**(EN p.33 は 117、JP p.29 は 101)
+  - 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1: **CC117** が届いた。EN と一致([measurements/2026-12-03_amp-drive-cc.md](measurements/2026-12-03_amp-drive-cc.md))
+- [ ] **プログラムの Bank LSB / PC**(EN p.26 は LSB 0〜3・PC 0〜127、JP p.24 は LSB 0〜25・PC 0〜15)
+  - 2026-12-03: バンク A の中では LSB 0 のままだった。両版とも同じ結果になるはずなので、まだ区別できない
+  - 残り: **B:11** に切り替える。EN なら LSB 0・PC 16、JP なら LSB 1・PC 0 が届くはず。I:11(EN なら LSB 1・PC 0)も見ると確実
+- [ ] **バンク内の PC と表示番号 11〜44 の並び**
+  - 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1: A:11〜A:14 = PC 0〜3、A:21〜A:24 = PC 4〜7。切り替えごとに CC0 → CC32 → PC の順で届いた([measurements/2026-12-03_program-pc-a11-a24.md](measurements/2026-12-03_program-pc-a11-a24.md))
+  - 残り: A:31〜A:44(PC 8〜15 になるはず)
 - [ ] **ライブの LSB / PC**(EN p.26 は LSB 0・PC 0〜7、JP p.24 は LSB 0〜1・PC 0〜3)と、A:1〜4 / B:1〜4 の対応
 - [ ] **ピアノの LSB 0〜5 とカテゴリー**(Grand / Upright / Electric / Clav/Hps / Digital / Layer)**の対応**: バンク・セレクト + PC を送って見る
 - [ ] **ON/OFF 系 CC の閾値**(例: Organ Enable、Reverb Enable): ボタンを押して届く値を記録する。UI から 0 / 64 / 127 を送り、反応を比べる
