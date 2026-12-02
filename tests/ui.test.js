@@ -4,9 +4,21 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { JSDOM } = require("jsdom");
+const fs = require("node:fs");
+const { JSDOM, ResourceLoader } = require("jsdom");
 
 const HTML = path.join(__dirname, "..", "nord-electro6-web-midi.html");
+const CCMAP = path.join(__dirname, "..", "cc-map.js");
+
+// cc-map.js の末尾に、テスト用のダミー実測を足して読ませる
+class PatchedLoader extends ResourceLoader {
+  constructor(extra) { super(); this.extra = extra; }
+  fetch(url, opts) {
+    if (this.extra && url.endsWith("/cc-map.js"))
+      return Promise.resolve(Buffer.from(fs.readFileSync(CCMAP, "utf8") + "\n" + this.extra));
+    return super.fetch(url, opts);
+  }
+}
 
 function fakeMidi() {
   const sent = [];
@@ -20,11 +32,11 @@ function fakeMidi() {
   return { sent, input, access };
 }
 
-async function load() {
+async function load(extra) {
   const midi = fakeMidi();
   const dom = await JSDOM.fromFile(HTML, {
     runScripts: "dangerously",
-    resources: "usable", // <script src="cc-map.js"> を file:// から読む
+    resources: new PatchedLoader(extra), // <script src="cc-map.js"> を file:// から読む
     beforeParse(w) {
       w.navigator.requestMIDIAccess = async () => midi.access;
       w.requestAnimationFrame = fn => setTimeout(fn, 0);
@@ -76,4 +88,52 @@ test("受信した CC が集計・CSV 名・スライダーに反映される", 
   assert.deepEqual(rows[0], ["16", "Organ Drawbar 1", "3", "0", "127", "0, 64, 127"]);
   assert.deepEqual(rows[1].slice(0, 2), ["108", "Rotary Speed"]);
   assert.equal($("rack").querySelector("input").value, "127");
+});
+
+test("実測がないときは「仮」の表示と 8 等分の換算", async () => {
+  const { $ } = await load();
+  assert.equal($("snapSrc").textContent, "仮の換算: 0〜127 を 8 等分");
+  assert.equal($("rack").querySelectorAll(".badge.m").length, 0);
+  assert.equal($("rack").querySelectorAll(".badge").length, 9);
+  assert.ok($("hyp").querySelectorAll("tr").length >= 5);
+});
+
+test("ダミー実測（steps / states）が UI に反映される", async () => {
+  const steps = [0, 10, 20, 40, 60, 80, 100, 115, 127];
+  const extra = `
+    MEASURED.push({cc:16, date:"2000-01-01", os:"test", model:"dummy", ch:1, op:"t", steps:${JSON.stringify(steps)}, source:"test"});
+    MEASURED.push({cc:14, date:"2000-01-01", os:"test", model:"dummy", ch:1, op:"t", states:{"B3":0,"Vox":30}, source:"test"});
+    MEASURED.push({cc:9,  date:"2000-01-01", os:"test", model:"dummy", ch:1, op:"t", states:{"OFF":0,"ON":64}, source:"test"});`;
+  const { w, $, midi } = await load(extra);
+  assert.match($("snapSrc").textContent, /^ドローバー 1 本は実測/);
+  const db1 = $("rack").querySelector(".db");
+  assert.ok(db1.querySelector(".badge.m").title.includes("2000-01-01"));
+  // 888000000 はドローバー 1 だけ実測の 8 段値（127）、他は 8 等分の 127
+  $("dbJazz").click();
+  assert.deepEqual(midi.sent[0], [0xb0, 16, 127]);
+  // スナップ: 入力 45 は実測表で最も近い 40（3 段）に寄る
+  $("snap").checked = true;
+  const r = db1.querySelector("input");
+  r.value = "45"; r.dispatchEvent(new w.Event("input"));
+  assert.equal(r.value, "40");
+  assert.equal(db1.querySelector(".step").textContent, "段 3");
+  // states のボタン
+  const rows = [...$("allcc").querySelectorAll(".ccrow")];
+  const model = rows.find(x => x.querySelector(".cc").textContent === "CC14");
+  assert.deepEqual([...model.querySelectorAll("button")].map(b => b.textContent), ["B3", "Vox"]);
+  const en = rows.find(x => x.querySelector(".cc").textContent === "CC9");
+  midi.sent.length = 0;
+  en.querySelectorAll("button")[1].click();
+  assert.deepEqual(midi.sent, [[0xb0, 9, 64]]);
+  assert.ok(en.querySelector(".badge.m"));
+});
+
+test("実測がないときのスナップは初版と同じ値になる（0〜127 全部）", async () => {
+  const { w, $ } = await load();
+  $("snap").checked = true;
+  const r = $("rack").querySelector("input");
+  for (let v = 0; v < 128; v++) {
+    r.value = String(v); r.dispatchEvent(new w.Event("input"));
+    assert.equal(+r.value, Math.round(Math.round(v / 127 * 8) * 127 / 8), "入力 " + v);
+  }
 });

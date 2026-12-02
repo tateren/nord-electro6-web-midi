@@ -64,6 +64,8 @@ th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;vertic
 th{position:sticky;top:0;background:var(--panel)}
 td.n{font-family:var(--mono)}
 .hint{color:var(--sub);font-size:12.5px}
+.badge{display:inline-block;font:11px/1.4 inherit;padding:0 5px;border-radius:3px;border:1px solid var(--line);color:var(--sub);margin-left:4px;cursor:help}
+.badge.m{border-color:var(--red);color:var(--red)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -88,7 +90,7 @@ td.n{font-family:var(--mono)}
     <h2 id="h-db">オルガン・ドローバー（CC16〜24）</h2>
     <div id="rack" class="rack"></div>
     <div class="row tools">
-      <label><input type="checkbox" id="snap"> 9 段階にスナップ（仮の換算: 0〜127 を 8 等分）</label>
+      <label><input type="checkbox" id="snap"> 9 段階にスナップ（<span id="snapSrc"></span>）</label>
       <button type="button" id="dbZero">すべて 0</button>
       <button type="button" id="dbJazz">888000000</button>
       <button type="button" id="dbMax">すべて 127</button>
@@ -115,7 +117,15 @@ td.n{font-family:var(--mono)}
   <details class="sec">
     <summary>すべての CC（手動送信）</summary>
     <div id="allcc"></div>
-    <p class="note">ON/OFF の「0 / 127」ボタンは仮の値です。実機が何を受け付けるかは実測で確認してください。</p>
+    <p class="note"><span class="badge">仮</span> の行のボタン（0 / 127）は未検証の仮の値です。<span class="badge m">実測</span> の行のボタンは実測した値で、印にマウスを載せると測定条件が出ます。</p>
+  </details>
+
+  <details class="sec">
+    <summary>仮説の一覧（未検証の推測）</summary>
+    <div class="tblwrap"><table>
+      <thead><tr><th>状態</th><th>CC</th><th>内容</th></tr></thead>
+      <tbody id="hyp"></tbody></table></div>
+    <p class="note">マニュアルの記載でも実測でもない推測です。cc-map.js の HYPOTHESES に書かれています。</p>
   </details>
 
   <section aria-labelledby="h-mon">
@@ -184,28 +194,38 @@ const sendCC = (cc,v) => send([0xB0|(ch()-1), cc, v]);
 // ---- コントロール生成 ----
 function register(cc, fn){ (ctl[cc]=ctl[cc]||[]).push(fn); }
 
+// ドローバー 0〜8 段に対応する CC 値。実測（steps）があればそれを、なければ仮の 8 等分を使う
+const STEP_EQUAL = Array.from({length:9},(_,n)=>Math.round(n*127/8));
+const stepTable = cc => (measuredFor(cc,"steps")||{}).steps || STEP_EQUAL;
+function toStep(cc, v){
+  if(!measuredFor(cc,"steps")) return Math.round(v/127*8); // 仮の換算（初版と同じ丸め）
+  const t=stepTable(cc); let b=0; t.forEach((x,i)=>{ if(Math.abs(x-v)<=Math.abs(t[b]-v)) b=i; }); return b; }
+function badge(m){ return m ? '<span class="badge m" title="'+measuredLabel(m).replace(/"/g,"&quot;")+'">実測</span>'
+                            : '<span class="badge" title="未検証の仮の値（仮説一覧を参照）">仮</span>'; }
+
 function buildRack(){
   const rack=$("rack");
   for(let i=0;i<9;i++){
     const cc=16+i, col=document.createElement("div"); col.className="db";
     col.innerHTML='<span class="ft">'+DRAWBAR_LABELS[i]+'</span><span class="chip '+DRAWBAR_COLOR[i]+'"></span>'+
       '<input type="range" min="0" max="127" value="0" aria-label="ドローバー '+(i+1)+'（'+DRAWBAR_LABELS[i]+'）">'+
-      '<output>0</output><span class="step"></span><span class="cc">CC'+cc+'</span>';
+      '<output>0</output><span class="step"></span><span class="cc">CC'+cc+'</span>'+badge(measuredFor(cc,"steps"));
     const r=col.querySelector("input"), o=col.querySelector("output"), st=col.querySelector(".step");
-    const show=v=>{ o.textContent=v; st.textContent=$("snap").checked?"段 "+Math.round(v/127*8):""; };
+    const show=v=>{ o.textContent=v; st.textContent=$("snap").checked?"段 "+toStep(cc,v):""; };
     r.addEventListener("input",()=>{
       let v=+r.value;
-      if($("snap").checked){ v=Math.round(Math.round(v/127*8)*127/8); r.value=v; }
+      if($("snap").checked){ v=stepTable(cc)[toStep(cc,v)]; r.value=v; }
       show(v); sendCC(cc,v);
     });
     register(cc,{set:v=>{ r.value=v; show(v); }, el:r, show});
     rack.appendChild(col);
   }
   const setAll = vals => vals.forEach((v,i)=>{ const f=ctl[16+i][0]; f.set(v); sendCC(16+i,v); });
-  const step = n => Math.round(n*127/8);
   $("dbZero").onclick=()=>setAll(Array(9).fill(0));
   $("dbMax").onclick =()=>setAll(Array(9).fill(127));
-  $("dbJazz").onclick=()=>setAll("888000000".split("").map(c=>step(+c)));
+  $("dbJazz").onclick=()=>setAll("888000000".split("").map((c,i)=>stepTable(16+i)[+c]));
+  const nm=[...Array(9).keys()].filter(i=>measuredFor(16+i,"steps")).length;
+  $("snapSrc").textContent = nm===9 ? "実測の対応表" : nm ? "ドローバー "+nm+" 本は実測、残りは仮の換算: 0〜127 を 8 等分" : "仮の換算: 0〜127 を 8 等分";
   $("snap").onchange=()=>{ for(let i=0;i<9;i++){ const f=ctl[16+i][0]; f.show(+f.el.value); } };
 }
 
@@ -216,10 +236,14 @@ function buildAll(){
     box.innerHTML="<h3>"+g+"</h3>";
     for(const [name,cc,kind] of items){
       const row=document.createElement("div"); row.className="ccrow";
-      row.innerHTML='<span>'+name+'</span><span class="cc">CC'+cc+'</span>'+
+      const m=measuredFor(cc,"states");
+      const btns = m ? Object.entries(m.states).map(([k,v])=>'<button type="button" data-v="'+v+'" title="'+k+' = '+v+'">'+k+'</button>').join("")
+                 : kind==="t" ? '<button type="button" data-v="0">0</button><button type="button" data-v="127">127</button>' : '';
+      const mark = m ? badge(m) : kind==="t" ? badge(null) : (measuredFor(cc) ? badge(measuredFor(cc)) : '');
+      row.innerHTML='<span>'+name+mark+'</span><span class="cc">CC'+cc+'</span>'+
         '<input type="range" min="0" max="127" value="0" aria-label="'+name+'">'+
         '<input type="number" min="0" max="127" value="0" aria-label="'+name+' の値">'+
-        '<span class="btns">'+(kind==="t"?'<button type="button" data-v="0">0</button><button type="button" data-v="127">127</button>':'')+'</span>';
+        '<span class="btns">'+btns+'</span>';
       const r=row.querySelector("input[type=range]"), n=row.querySelector("input[type=number]");
       const set=v=>{ r.value=v; n.value=v; };
       r.addEventListener("input",()=>{ n.value=r.value; sendCC(cc,+r.value); });
@@ -248,6 +272,12 @@ function setupPc(){
     if(send([0xB0|c,0,msb]) && send([0xB0|c,32,lsb])) send([0xC0|c,pc]);
   };
   $("pcOnly").onclick=()=>send([0xC0|(ch()-1), clamp("pcNum")]);
+}
+
+// ---- 仮説の一覧 ----
+function renderHypotheses(){
+  const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  $("hyp").innerHTML=HYPOTHESES.map(h=>"<tr><td>"+esc(h.status)+"</td><td class='n'>"+(h.cc?h.cc.join(", "):"—")+"</td><td>"+esc(h.text)+"</td></tr>").join("");
 }
 
 // ---- 受信と集計 ----
@@ -313,7 +343,7 @@ async function connect(){
 // ---- 初期化 ----
 (function init(){
   const sc=$("selCh"); for(let i=1;i<=16;i++){ const o=document.createElement("option"); o.value=i; o.textContent=i; sc.appendChild(o); }
-  buildRack(); buildAll(); setupPc();
+  buildRack(); buildAll(); setupPc(); renderHypotheses();
   $("btnConnect").onclick=connect;
   $("selOut").onchange=bindPorts; $("selIn").onchange=bindPorts;
   $("clearLog").onclick=()=>{ $("log").innerHTML=""; };
