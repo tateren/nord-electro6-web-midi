@@ -112,6 +112,16 @@
 | 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:23 | 0 | 0 | 6 | measurements/2026-12-03_program-pc-a11-a24.md |
 | 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:24 | 0 | 0 | 7 | measurements/2026-12-03_program-pc-a11-a24.md |
 | 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | B:11 | 0 | 0 | 16 | measurements/2026-12-03_program-pc-b11.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | I:11 | 0 | 1 | 0 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | Z:44 | 0 | 3 | 31 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:31 | 0 | 0 | 8 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:32 | 0 | 0 | 9 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:33 | 0 | 0 | 10 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:34 | 0 | 0 | 11 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:41 | 0 | 0 | 12 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:42 | 0 | 0 | 13 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:43 | 0 | 0 | 14 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:44 | 0 | 0 | 15 | measurements/2026-12-03_program-pc-i11-z44-a31-a44.md |
 
 ## 仮説
 
@@ -122,6 +132,6 @@
 | bank-select-msb | 未検証 | CC 表（JP p.29 / EN p.33）の Bank Select 行に印字された 0/6/3/4 は MSB の値（JP p.24 / EN p.26 の表と照合した解釈） |
 | piano-lsb-category | 未検証 | ピアノの LSB 0〜5 は JP p.15 のカテゴリー 6 種に対応する（順序は未記載） |
 | live-pc | 未検証 | ライブの PC 0〜7 は、ライブ・プログラム A:1〜4、B:1〜4 にこの順で対応する（EN p.9・p.26 からの推測。JP p.24 では LSB 0〜1・PC 0〜3） |
-| program-pc-order | 一部を実測で支持 | バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない）。→ 2026-12-03 の実測で A:11〜A:24 = PC 0〜7 を確認。31〜44 と他のバンクは未確認 |
+| program-pc-order | 実測で支持 | バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない）。→ 2026-12-03 の実測（OS v2.62）で A:11〜A:44 = PC 0〜15 の 16 個すべてを確認。I:11（LSB 1・PC 0）と Z:44（LSB 3・PC 31）も一致 |
 
-測定の件数: CC 10 件、プログラムチェンジ 2 件
+測定の件数: CC 10 件、プログラムチェンジ 3 件

@@ -205,5 +205,5 @@ test("表示の推定は実測した対応と一致する", async () => {
   const { w } = await load();
   const got = w.eval("MEASURED_PC.flatMap(m=>m.received).filter(r=>r.msb===0).map(r=>[r.display, programDisplay(r.lsb,r.pc)])");
   for (const [want, est] of got) assert.equal(est, want);
-  assert.equal(got.length, 9);
+  assert.equal(got.length, 19); // うち I:11・Z:44・A:31〜A:44 の 10 件は推定から逆算した値なので、この照合は A:11〜B:11 の 9 件が本当の検証
 });

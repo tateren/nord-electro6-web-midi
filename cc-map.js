@@ -97,11 +97,17 @@ const MEASURED_PC = [
    source:"measurements/2026-12-03_program-pc-b11.md",
    note:"EN p.26（LSB 0 の PC 16〜31 = バンク B）と一致。JP p.24 からの予想（LSB 1・PC 0）とは違う。接続は報告なし（要確認）",
    received:[{display:"B:11", msb:0, lsb:0, pc:16}]},
+  {date:"2026-12-03", os:"v2.62", model:"Electro 6D 73", ch:1,
+   op:"実機でプログラムを I:11、Z:44、A:31〜A:44 に切り替え、受信表の「表示の推定」を実機の表示と比べた（実機 → PC の送信）",
+   source:"measurements/2026-12-03_program-pc-i11-z44-a31-a44.md",
+   note:"ユーザーの報告は「推定がすべて一致」。LSB / PC は推定の計算から逆算した値（原文は貼られていない）。ch と接続は報告なし（同じ日の測定と同じと想定）",
+   received:[["I:11",1,0],["Z:44",3,31],["A:31",0,8],["A:32",0,9],["A:33",0,10],["A:34",0,11],["A:41",0,12],["A:42",0,13],["A:43",0,14],["A:44",0,15]]
+     .map(([display,lsb,pc])=>({display,msb:0,lsb,pc}))},
 ];
 
 // プログラム（MSB 0）の LSB / PC から表示番号を推定する。
-// バンク = LSB × 8 + PC ÷ 16（EN p.26 の記載。B:11 = LSB 0・PC 16 を実測で確認）
-// バンク内の番号 = PC % 16 を 11, 12, 13, 14, 21, … 44 に並べる（仮説 program-pc-order。PC 0〜7 は実測で確認）
+// バンク = LSB × 8 + PC ÷ 16（EN p.26 の記載。B:11、I:11、Z:44 で実測と一致）
+// バンク内の番号 = PC % 16 を 11, 12, 13, 14, 21, … 44 に並べる（仮説 program-pc-order。A:11〜A:44 の 16 個すべてで実測と一致）
 function programDisplay(lsb, pc){
   const bank = lsb*8 + Math.floor(pc/16);
   if(bank>25) return null; // バンクは A〜Z の 26 個
@@ -124,9 +130,9 @@ const HYPOTHESES = [
    text:"ピアノの LSB 0〜5 は JP p.15 のカテゴリー 6 種に対応する（順序は未記載）"},
   {id:"live-pc", cc:null, status:"未検証",
    text:"ライブの PC 0〜7 は、ライブ・プログラム A:1〜4、B:1〜4 にこの順で対応する（EN p.9・p.26 からの推測。JP p.24 では LSB 0〜1・PC 0〜3）"},
-  {id:"program-pc-order", cc:null, status:"一部を実測で支持",
+  {id:"program-pc-order", cc:null, status:"実測で支持",
    text:"バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない）。"+
-        "→ 2026-12-03 の実測で A:11〜A:24 = PC 0〜7 を確認。31〜44 と他のバンクは未確認"},
+        "→ 2026-12-03 の実測（OS v2.62）で A:11〜A:44 = PC 0〜15 の 16 個すべてを確認。I:11（LSB 1・PC 0）と Z:44（LSB 3・PC 31）も一致"},
 ];
 
 // 指定した CC の最新の実測（なければ null）。key を渡すと、その項目を持つ実測に限る
