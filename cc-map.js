@@ -22,3 +22,39 @@ const GROUPS = {
 const NAMES = {0:"Bank Select MSB",32:"Bank Select LSB"};
 for (let i=0;i<9;i++) NAMES[16+i] = "Organ Drawbar "+(i+1);
 for (const g of Object.values(GROUPS)) for (const [n,cc] of g) NAMES[cc]=n;
+
+// ---- 実測（MEASURED）----
+// 実機で測った結果だけを書く。1 件 = 1 回の測定。新しい測定は末尾に追記し、古いものは消さない。
+// 必須: cc, date（YYYY-MM-DD）, os（実機の OS バージョン）, model（例: "Electro 6D 73"）, ch, op（行った操作）, source（measurements/ の CSV やメモ）
+// 任意: observed（受信した値の一覧）, steps（ドローバー 0〜8 段に対応する値 9 個）,
+//       states（名前付きの値。例: {"OFF":0,"ON":127} や {"B3":0,"Vox":25}）, note
+const MEASURED = [
+  // 例（実測が入るまでは空）:
+  // {cc:16, date:"2026-12-03", os:"v1.xx", model:"Electro 6D 73", ch:1,
+  //  op:"ドローバー 1 を 0→8 段まで 1 段ずつ動かした", observed:[0,16,32], steps:[0,16,32,48,64,80,96,112,127],
+  //  source:"measurements/2026-12-03_drawbar1.csv", note:""},
+];
+
+// ---- 仮説（HYPOTHESES）----
+// 未検証の推測。UI では「仮」と表示し、事実として扱わない。検証したら status を更新し、結果は MEASURED に書く。
+// status: "未検証" | "実測で支持" | "実測で否定"
+const HYPOTHESES = [
+  {id:"drawbar-steps", cc:[16,17,18,19,20,21,22,23,24], status:"未検証",
+   text:"ドローバーの 0〜8 段は、0〜127 を 8 等分した値（0, 16, 32, … 127）に対応する。UI のスナップと「888000000」はこの換算を使う"},
+  {id:"toggle-0-127", cc:null, status:"未検証",
+   text:"ON/OFF 系の CC は 0 で OFF、127 で ON になる。手動送信の「0 / 127」ボタンはこの仮定による"},
+  {id:"bank-select-msb", cc:[0], status:"未検証",
+   text:"p.29 の Bank Select 行に印字された 0/6/3/4 は MSB の値（p.24 の表と照合した解釈）"},
+  {id:"piano-lsb-category", cc:[32], status:"未検証",
+   text:"ピアノの LSB 0〜5 は p.15 のカテゴリー 6 種に対応する（順序は未記載）"},
+  {id:"live-pc", cc:null, status:"未検証",
+   text:"ライブの LSB 0〜1・PC 0〜3 は、ライブ・プログラム A:1〜4、B:1〜4 に対応する（p.8 からの推測）"},
+];
+
+// 指定した CC の最新の実測（なければ null）。key を渡すと、その項目を持つ実測に限る
+function measuredFor(cc, key){
+  for(let i=MEASURED.length-1;i>=0;i--){ const m=MEASURED[i]; if(m.cc===cc && (!key || m[key]!=null)) return m; }
+  return null;
+}
+// 実測の条件を 1 行で
+function measuredLabel(m){ return "実測 "+m.date+" / OS "+m.os+" / "+m.model+" / ch"+m.ch+"（"+m.source+"）"; }
