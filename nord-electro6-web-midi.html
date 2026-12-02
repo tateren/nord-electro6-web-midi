@@ -38,7 +38,8 @@ button.primary{background:var(--red);border-color:var(--red);color:var(--red-ink
 .db{display:flex;flex-direction:column;align-items:center;gap:6px}
 .chip{width:30px;height:8px;border-radius:2px;border:1px solid var(--line)}
 .chip.brown{background:var(--brown);border-color:var(--brown)} .chip.white{background:#fff} .chip.black{background:var(--black);border-color:var(--black)}
-.db input[type=range]{writing-mode:vertical-lr;direction:rtl;height:170px;width:28px;accent-color:var(--red);margin:0}
+/* ドローバーは 0 が上。実機と同じく、下へ引くほど値が大きい */
+.db input[type=range]{writing-mode:vertical-lr;direction:ltr;height:170px;width:28px;accent-color:var(--red);margin:0}
 .db .ft{font-weight:700} .db .cc{font:11px var(--mono);color:var(--sub)}
 .db output{font:13px var(--mono)}
 .db .step{font:11px var(--mono);color:var(--sub);min-height:1.2em}
@@ -96,7 +97,7 @@ h3.sub{font-size:13px;margin:12px 0 6px;color:var(--sub)}
       <button type="button" id="dbJazz">888000000</button>
       <button type="button" id="dbMax">すべて 127</button>
     </div>
-    <p class="note">0〜127 と 9 段階（0〜8）の対応はマニュアルに記載がありません。実機のドローバーを動かして、下の「受信の集計」に出る値を確かめてください。受信した値はスライダーにも反映されます。マニュアル・オルガンがオンのときは実際のドローバー位置が使われる（EN p.11 / JP p.13）ため、CC が効かない可能性があります。</p>
+    <p class="note">スライダーは実機と同じく、上が 0 で、下へ引くほど値が大きくなります。0〜127 と 9 段階（0〜8）の対応はマニュアルに記載がありません。実機のドローバーを動かして、下の「受信の集計」に出る値を確かめてください。受信した値はスライダーにも反映されます。マニュアル・オルガンがオンのときは実際のドローバー位置が使われる（EN p.11 / JP p.13）ため、CC が効かない可能性があります。</p>
   </section>
 
   <section aria-labelledby="h-pc">

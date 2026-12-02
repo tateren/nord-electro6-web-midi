@@ -207,3 +207,10 @@ test("表示の推定は実測した対応と一致する", async () => {
   for (const [want, est] of got) assert.equal(est, want);
   assert.equal(got.length, 19); // うち I:11・Z:44・A:31〜A:44 の 10 件は推定から逆算した値なので、この照合は A:11〜B:11 の 9 件が本当の検証
 });
+
+test("ドローバーのスライダーは 0 が上（direction: ltr）", () => {
+  // jsdom は writing-mode を解釈しないので、CSS の原文で確かめる（見た目は実機の Chrome で確認）
+  const rule = fs.readFileSync(HTML, "utf8").match(/\.db input\[type=range\]\{([^}]*)\}/)[1];
+  assert.match(rule, /writing-mode:vertical-lr/);
+  assert.match(rule, /direction:ltr/);
+});
