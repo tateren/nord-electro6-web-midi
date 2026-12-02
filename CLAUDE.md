@@ -32,3 +32,9 @@ Web MIDI API で Nord Electro 6 を操作・観測する実験用ツール。実
 3. 関係する `HYPOTHESES` の status（実測で支持 / 否定）や `MANUAL_DIFFS` の status を更新する。
 4. `TODO.md` に結果の要約を書き、終わった項目にチェックを付ける。
 5. `npm run gen` で docs/cc-list.md を作り直し、`npm test` を通してからコミットする。
+
+## 公開
+- GitHub: https://github.com/tateren/nord-electro6-web-midi（公開リポジトリ）
+- GitHub Pages: https://tateren.github.io/nord-electro6-web-midi/（main ブランチのルートをそのまま配信。`.nojekyll` あり。`index.html` は本体 HTML へ転送するだけ）
+- main にプッシュすると Pages に反映される。プッシュはユーザーに確認してから行う。
+- コミットのメールはこのリポジトリのローカル設定で GitHub の noreply アドレスにしてある。個人のメールアドレスをコミットやファイルに入れない。
