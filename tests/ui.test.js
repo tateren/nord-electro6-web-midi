@@ -168,3 +168,8 @@ test("英語版の PC 範囲と版の食い違いが表示される", async () =
   assert.ok(ccs.includes("CC117") && ccs.includes("CC101"));
   assert.equal(w.eval("NAMES[117]"), "Amp/Spkr Drive（EN p.33: CC117）");
 });
+
+test("docs/cc-list.md が cc-map.js と一致している（ずれていたら npm run gen）", () => {
+  const { render, OUT } = require("../tools/gen-cc-list.js");
+  assert.equal(fs.readFileSync(OUT, "utf8"), render());
+});
