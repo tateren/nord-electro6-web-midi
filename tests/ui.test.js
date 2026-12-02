@@ -178,3 +178,32 @@ test("docs/cc-list.md が cc-map.js と一致している（ずれていたら n
   const { render, OUT } = require("../tools/gen-cc-list.js");
   assert.equal(fs.readFileSync(OUT, "utf8"), render());
 });
+
+test("受信したプログラムチェンジの表（バンク付き / なし / 他チャンネル）", async () => {
+  const { w, $, midi } = await load();
+  const rx = d => midi.input.onmidimessage({ data: new Uint8Array(d) });
+  rx([0xb0, 0, 0]); rx([0xb0, 32, 0]); rx([0xc0, 16]); // B:11
+  rx([0xc0, 3]);                                       // バンク・セレクトなし
+  rx([0xb0, 0, 6]); rx([0xb0, 32, 0]); rx([0xc0, 2]);  // ライブ
+  rx([0xb0, 0, 0]); rx([0xb0, 32, 1]); rx([0xc0, 0]);  // I:11
+  rx([0xc1, 5]);                                       // ch2 は無視
+  const rows = [...$("pcrx").querySelectorAll("tr")].map(tr => [...tr.cells].map(c => c.textContent));
+  assert.deepEqual(rows, [
+    ["1", "プログラム", "0", "0", "16", "B:11"],
+    ["2", "—", "—", "—", "3", ""],
+    ["3", "ライブ", "6", "0", "2", ""],
+    ["4", "プログラム", "0", "1", "0", "I:11"],
+  ]);
+  const md = w.eval("pcTableMarkdown()").split("\n");
+  assert.equal(md[0], "| # | 種別 | MSB | LSB | PC | 表示の推定 | 実機の表示 |");
+  assert.equal(md[2], "| 1 | プログラム | 0 | 0 | 16 | B:11 |  |");
+  $("clearPc").click();
+  assert.equal($("pcrx").children.length, 0);
+});
+
+test("表示の推定は実測した対応と一致する", async () => {
+  const { w } = await load();
+  const got = w.eval("MEASURED_PC.flatMap(m=>m.received).filter(r=>r.msb===0).map(r=>[r.display, programDisplay(r.lsb,r.pc)])");
+  for (const [want, est] of got) assert.equal(est, want);
+  assert.equal(got.length, 9);
+});

@@ -150,6 +150,16 @@ h3.sub{font-size:13px;margin:12px 0 6px;color:var(--sub)}
           <thead><tr><th>CC</th><th>名前</th><th>件数</th><th>最小</th><th>最大</th><th>出現した値</th></tr></thead>
           <tbody id="stats"></tbody></table></div>
         <p class="hint">選択中のチャンネルで受信した CC だけを集計します。ログには全チャンネルが出ます。</p>
+        <div class="row" style="margin:14px 0 6px">
+          <strong>受信したプログラムチェンジ</strong>
+          <button type="button" id="clearPc">クリア</button>
+          <button type="button" id="copyPc">表をコピー</button>
+          <span id="copyPcMsg" class="hint" role="status" aria-live="polite"></span>
+        </div>
+        <div class="tblwrap" id="pcrxWrap"><table>
+          <thead><tr><th>#</th><th>種別</th><th>MSB</th><th>LSB</th><th>PC</th><th>表示の推定</th></tr></thead>
+          <tbody id="pcrx"></tbody></table></div>
+        <p class="hint">選択中のチャンネルで受信した PC を古い順に並べます。MSB / LSB は、その PC の直前に届いたバンク・セレクトの値で、届かなかったときは「—」です。「表示の推定」はプログラム（MSB 0）だけの計算で、EN p.26 のバンク割り当てと仮説 program-pc-order に基づくため、実機の表示と違うことがあります。「表をコピー」で Markdown の表をコピーできるので、実機の表示を書き足して貼ってください。</p>
       </div>
     </div>
   </section>
@@ -264,7 +274,7 @@ function updatePcHint(){
   const t=PC_TYPES.find(x=>x.msb===+$("pcType").value);
   const same = t.en.lsb===t.jp.lsb && t.en.pc===t.jp.pc;
   $("pcHint").textContent = t.name+": EN p.26 では LSB "+t.en.lsb+"、PC "+t.en.pc+"。"+
-    (same ? "JP p.24 も同じ。" : "JP p.24 では LSB "+t.jp.lsb+"、PC "+t.jp.pc+"（版で違う。実機での確認待ち）。")+
+    (same ? "JP p.24 も同じ。" : "JP p.24 では LSB "+t.jp.lsb+"、PC "+t.jp.pc+"（版で違う。"+((MANUAL_DIFFS.find(d=>d.id===t.diff)||{}).status||"未実測")+"）。")+
     (t.note ? " "+t.note+"。" : "")+(/X/.test(t.en.lsb+t.en.pc) ? " X はメモリ内のピアノ数 / サンプル数。" : "")+
     " バンク・セレクトを含まない PC は、現在選択中のプログラムまたはライブのバンクに適用される（JP p.24。EN には記載なし）。";
   const ms=MEASURED_PC.filter(m=>m.received.some(r=>r.msb===t.msb));
@@ -294,14 +304,50 @@ const stats = {}; let dirty=false;
 function onMsg(e){
   const d=e.data; if(!d||d[0]>=0xF8) return; // リアルタイム・メッセージは無視
   logLine("RX", d);
-  if((d[0]&0xF0)!==0xB0) return;
   if(((d[0]&15)+1)!==ch()) return;
+  if((d[0]&0xF0)===0xC0){ addPcRx(d[1]); return; }
+  if((d[0]&0xF0)!==0xB0) return;
   const cc=d[1], v=d[2];
+  if(cc===0) bank.msb=v; else if(cc===32) bank.lsb=v;
   (ctl[cc]||[]).forEach(f=>f.set(v));
   const s=stats[cc]||(stats[cc]={n:0,min:127,max:0,vals:new Set()});
   s.n++; s.min=Math.min(s.min,v); s.max=Math.max(s.max,v); s.vals.add(v);
   if(!dirty){ dirty=true; requestAnimationFrame(renderStats); }
 }
+// ---- 受信したプログラムチェンジ ----
+const pcRx=[]; const bank={msb:null, lsb:null}; // 次の PC の前に届いたバンク・セレクト
+function addPcRx(pc){
+  pcRx.push({msb:bank.msb, lsb:bank.lsb, pc}); bank.msb=bank.lsb=null;
+  if(pcRx.length>500) pcRx.shift();
+  renderPcRx();
+}
+function pcRows(){
+  const dash=v=>v==null?"—":String(v);
+  return pcRx.map((r,i)=>{
+    const t=PC_TYPES.find(x=>x.msb===r.msb);
+    const est = r.msb===0 && r.lsb!=null ? (programDisplay(r.lsb,r.pc)||"範囲外") : "";
+    return [String(i+1), t?t.name:(r.msb==null?"—":"不明"), dash(r.msb), dash(r.lsb), String(r.pc), est];
+  });
+}
+function renderPcRx(){
+  $("pcrx").innerHTML=pcRows().map(c=>"<tr>"+c.map((x,j)=>"<td"+(j!==1?" class='n'":"")+">"+x+"</td>").join("")+"</tr>").join("");
+  const w=$("pcrxWrap"); w.scrollTop=w.scrollHeight;
+}
+function pcTableMarkdown(){
+  return ["| # | 種別 | MSB | LSB | PC | 表示の推定 | 実機の表示 |","|---|---|---|---|---|---|---|",
+    ...pcRows().map(c=>"| "+c.join(" | ")+" |  |")].join("\n");
+}
+async function copyPc(){
+  const text=pcTableMarkdown(), msg=$("copyPcMsg");
+  try{ await navigator.clipboard.writeText(text); }
+  catch(_){ // file:// などでクリップボード API が使えないとき
+    const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select();
+    const ok=document.execCommand && document.execCommand("copy"); ta.remove();
+    if(!ok){ msg.textContent="コピーできませんでした。"; return; }
+  }
+  msg.textContent=pcRx.length+" 行をコピーしました。"; setTimeout(()=>{ msg.textContent=""; },3000);
+}
+
 function renderStats(){
   dirty=false;
   const rows=Object.keys(stats).map(Number).sort((a,b)=>a-b).map(cc=>{
@@ -358,6 +404,8 @@ async function connect(){
   $("clearLog").onclick=()=>{ $("log").innerHTML=""; };
   $("clearStats").onclick=()=>{ for(const k in stats) delete stats[k]; renderStats(); };
   $("csv").onclick=saveCsv;
+  $("clearPc").onclick=()=>{ pcRx.length=0; bank.msb=bank.lsb=null; renderPcRx(); };
+  $("copyPc").onclick=copyPc;
   setStatus("「MIDI に接続」を押すと、ブラウザが MIDI の使用許可を確認します。");
 })();
 </script>

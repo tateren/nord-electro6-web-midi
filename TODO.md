@@ -7,9 +7,9 @@
   - 残り: 値を小さい順に段へ当てた対応を確かめる(例: 3 段にして 48 が届くか)。
 - [x] **Amp/Spkr Drive の CC 番号**(EN p.33 は 117、JP p.29 は 101)
   - 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1: **CC117** が届いた。EN と一致([measurements/2026-12-03_amp-drive-cc.md](measurements/2026-12-03_amp-drive-cc.md))
-- [ ] **プログラムの Bank LSB / PC**(EN p.26 は LSB 0〜3・PC 0〜127、JP p.24 は LSB 0〜25・PC 0〜15)
-  - 2026-12-03: バンク A の中では LSB 0 のままだった。両版とも同じ結果になるはずなので、まだ区別できない
-  - 残り: **B:11** に切り替える。EN なら LSB 0・PC 16、JP なら LSB 1・PC 0 が届くはず。I:11(EN なら LSB 1・PC 0)も見ると確実
+- [x] **プログラムの Bank LSB / PC**(EN p.26 は LSB 0〜3・PC 0〜127、JP p.24 は LSB 0〜25・PC 0〜15)
+  - 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1: **B:11 = LSB 0・PC 16**。EN と一致し、JP からの予想(LSB 1・PC 0)とは違った([measurements/2026-12-03_program-pc-b11.md](measurements/2026-12-03_program-pc-b11.md))
+- [ ] **LSB 1 以上のバンク**: I:11(EN なら LSB 1・PC 0)と Z:44(EN なら LSB 3・PC 31)を見る
 - [ ] **バンク内の PC と表示番号 11〜44 の並び**
   - 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1: A:11〜A:14 = PC 0〜3、A:21〜A:24 = PC 4〜7。切り替えごとに CC0 → CC32 → PC の順で届いた([measurements/2026-12-03_program-pc-a11-a24.md](measurements/2026-12-03_program-pc-a11-a24.md))
   - 残り: A:31〜A:44(PC 8〜15 になるはず)

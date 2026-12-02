@@ -36,12 +36,12 @@ for (const g of Object.values(GROUPS)) for (const [n,cc] of g) NAMES[cc]=n;
 // ---- プログラムチェンジ / バンク・セレクト（EN p.26、JP p.24）----
 // MSB で種別を区別するのは両版で同じ。LSB と PC の範囲は版で違う。X はメモリ内のピアノ数 / サンプル数
 const PC_TYPES = [
-  {msb:0, name:"プログラム", en:{lsb:"0〜3",  pc:"0〜127"}, jp:{lsb:"0〜25", pc:"0〜15"},
+  {msb:0, name:"プログラム", en:{lsb:"0〜3",  pc:"0〜127"}, jp:{lsb:"0〜25", pc:"0〜15"}, diff:"program-pc-range",
    note:"EN p.26: LSB 1 つで 8 バンクを指す。LSB 0 で PC 0〜15 はバンク A、16〜31 はバンク B … H まで。LSB 1 でバンク I〜P。"+
         "バンクは A〜Z の 26 個、各 16 プログラム（11〜44）。バンク内の PC と 11〜44 の並びは記載なし"},
   {msb:3, name:"ピアノ",     en:{lsb:"0〜5",  pc:"0〜X"},   jp:{lsb:"0〜5",  pc:"0〜X"}, note:""},
   {msb:4, name:"サンプル",   en:{lsb:"0〜X",  pc:"0〜49"},  jp:{lsb:"0〜X",  pc:"0〜49"}, note:""},
-  {msb:6, name:"ライブ",     en:{lsb:"0",     pc:"0〜7"},   jp:{lsb:"0〜1",  pc:"0〜3"},
+  {msb:6, name:"ライブ",     en:{lsb:"0",     pc:"0〜7"},   jp:{lsb:"0〜1",  pc:"0〜3"}, diff:"live-pc-range",
    note:"ライブ・プログラムは 8 個（A:1〜4、B:1〜4。EN p.9）"},
 ];
 
@@ -50,7 +50,7 @@ const PC_TYPES = [
 const MANUAL_DIFFS = [
   {id:"amp-drive-cc", what:"Amp/Spkr Drive の CC 番号", jp:"CC101（JP p.29）", en:"CC117（EN p.33）", status:"実測で EN が正しい（2026-12-03、OS v2.62）",
    how:"実機の DRIVE ノブを回し、届く CC 番号を見る"},
-  {id:"program-pc-range", what:"プログラムの Bank LSB / PC の範囲", jp:"LSB 0〜25、PC 0〜15（JP p.24）", en:"LSB 0〜3、PC 0〜127（EN p.26）", status:"未実測",
+  {id:"program-pc-range", what:"プログラムの Bank LSB / PC の範囲", jp:"LSB 0〜25、PC 0〜15（JP p.24）", en:"LSB 0〜3、PC 0〜127（EN p.26）", status:"実測で EN が正しい（2026-12-03、OS v2.62。B:11 = LSB 0・PC 16）",
    how:"実機でプログラムを切り替え、届く LSB と PC を見る"},
   {id:"live-pc-range", what:"ライブの Bank LSB / PC の範囲", jp:"LSB 0〜1、PC 0〜3（JP p.24）", en:"LSB 0、PC 0〜7（EN p.26）", status:"未実測",
    how:"ライブ・プログラムを切り替え、届く LSB と PC を見る"},
@@ -92,7 +92,22 @@ const MEASURED_PC = [
    note:"切り替えごとに CC0（MSB）→ CC32（LSB）→ PC の順で届いた。接続は報告なし（要確認）",
    received:[["A:11",0,0,0],["A:12",0,0,1],["A:13",0,0,2],["A:14",0,0,3],["A:21",0,0,4],["A:22",0,0,5],["A:23",0,0,6],["A:24",0,0,7]]
      .map(([display,msb,lsb,pc])=>({display,msb,lsb,pc}))},
+  {date:"2026-12-03", os:"v2.62", model:"Electro 6D 73", ch:1,
+   op:"実機でプログラムを B:11 に切り替えた（実機 → PC の送信）",
+   source:"measurements/2026-12-03_program-pc-b11.md",
+   note:"EN p.26（LSB 0 の PC 16〜31 = バンク B）と一致。JP p.24 からの予想（LSB 1・PC 0）とは違う。接続は報告なし（要確認）",
+   received:[{display:"B:11", msb:0, lsb:0, pc:16}]},
 ];
+
+// プログラム（MSB 0）の LSB / PC から表示番号を推定する。
+// バンク = LSB × 8 + PC ÷ 16（EN p.26 の記載。B:11 = LSB 0・PC 16 を実測で確認）
+// バンク内の番号 = PC % 16 を 11, 12, 13, 14, 21, … 44 に並べる（仮説 program-pc-order。PC 0〜7 は実測で確認）
+function programDisplay(lsb, pc){
+  const bank = lsb*8 + Math.floor(pc/16);
+  if(bank>25) return null; // バンクは A〜Z の 26 個
+  const i = pc%16;
+  return String.fromCharCode(65+bank)+":"+(Math.floor(i/4)+1)+(i%4+1);
+}
 
 // ---- 仮説（HYPOTHESES）----
 // 未検証の推測。UI では「仮」と表示し、事実として扱わない。検証したら status を更新し、結果は MEASURED に書く。
