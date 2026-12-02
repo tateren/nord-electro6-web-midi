@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nord Electro 6 Web MIDI ラボ</title>
+<style>
+:root{
+  --bg:#eceef0; --panel:#fbfbfc; --ink:#1b1e22; --sub:#5d646c; --line:#cfd4d9;
+  --red:#d3222a; --red-ink:#ffffff; --field:#ffffff; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --brown:#6b3f2a; --black:#22262b;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14171a; --panel:#1d2126; --ink:#eceff2; --sub:#9aa3ac; --line:#363c43; --field:#14171a; --black:#0b0c0e; --red:#e5424a}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.6 "Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:20px;margin:0 0 2px;letter-spacing:.02em}
+h2{font-size:15px;margin:0 0 10px}
+.lead{color:var(--sub);margin:0 0 16px;max-width:70ch}
+section,details.sec{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+details.sec>summary{cursor:pointer;font-weight:700;font-size:15px}
+details.sec[open]>summary{margin-bottom:10px}
+label{display:inline-flex;align-items:center;gap:6px}
+select,input[type=number],button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:5px 9px}
+button{cursor:pointer}
+button:hover{border-color:var(--sub)}
+button.primary{background:var(--red);border-color:var(--red);color:var(--red-ink);font-weight:700}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.status{margin-top:10px;min-height:1.6em;color:var(--sub)}
+.status.err{color:var(--red)}
+.note{color:var(--sub);font-size:12.5px;margin:8px 0 0;max-width:80ch}
+/* drawbars */
+.rack{display:grid;grid-template-columns:repeat(9,minmax(52px,1fr));gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px 8px}
+.db{display:flex;flex-direction:column;align-items:center;gap:6px}
+.chip{width:30px;height:8px;border-radius:2px;border:1px solid var(--line)}
+.chip.brown{background:var(--brown);border-color:var(--brown)} .chip.white{background:#fff} .chip.black{background:var(--black);border-color:var(--black)}
+.db input[type=range]{writing-mode:vertical-lr;direction:rtl;height:170px;width:28px;accent-color:var(--red);margin:0}
+.db .ft{font-weight:700} .db .cc{font:11px var(--mono);color:var(--sub)}
+.db output{font:13px var(--mono)}
+.db .step{font:11px var(--mono);color:var(--sub);min-height:1.2em}
+.tools{margin-top:10px}
+/* generic */
+.group{margin-bottom:12px}
+.group h3{font-size:13px;margin:0 0 4px;color:var(--sub)}
+.ccrow{display:grid;grid-template-columns:minmax(160px,1.2fr) 52px minmax(120px,2fr) 64px auto;gap:8px;align-items:center;padding:3px 0;border-top:1px solid var(--line)}
+.ccrow .cc{font:12px var(--mono);color:var(--sub)}
+.ccrow input[type=range]{width:100%;accent-color:var(--red)}
+.ccrow input[type=number]{width:64px}
+.ccrow .btns{display:flex;gap:4px}
+.ccrow .btns button{padding:2px 8px}
+/* monitor */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:860px){.cols{grid-template-columns:1fr} .ccrow{grid-template-columns:1fr 44px 1fr 60px}.ccrow .btns{grid-column:1/-1}}
+.log{height:300px;overflow:auto;background:var(--field);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:12px/1.5 var(--mono)}
+.log div{white-space:pre-wrap}
+.log .tx{color:var(--sub)} .log .rx b{color:var(--red)}
+.tblwrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel)}
+td.n{font-family:var(--mono)}
+.hint{color:var(--sub);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nord Electro 6 Web MIDI ラボ</h1>
+  <p class="lead">CC とプログラムチェンジを送り、実機から届く値を記録して、マニュアルに載っていない値の対応を調べるための実験用ページです。CC 番号は取扱説明書 p.29、バンク・セレクトは p.24 に基づきます。</p>
+
+  <section aria-labelledby="h-conn">
+    <h2 id="h-conn">接続</h2>
+    <div class="row">
+      <button id="btnConnect" class="primary" type="button">MIDI に接続</button>
+      <label>出力（PC→実機）<select id="selOut"><option value="">未接続</option></select></label>
+      <label>入力（実機→PC）<select id="selIn"><option value="">未接続</option></select></label>
+      <label>チャンネル<select id="selCh"></select></label>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <p class="note">実機側の設定: システム・メニュー 11 のグローバル・チャンネル（デフォルト 1）と、メニュー 12 の CC / PC（デフォルトは Send & Receive）を確認してください（p.27）。USB と 5 ピン MIDI は同時に使えます（p.28）。</p>
+  </section>
+
+  <section aria-labelledby="h-db">
+    <h2 id="h-db">オルガン・ドローバー（CC16〜24）</h2>
+    <div id="rack" class="rack"></div>
+    <div class="row tools">
+      <label><input type="checkbox" id="snap"> 9 段階にスナップ（仮の換算: 0〜127 を 8 等分）</label>
+      <button type="button" id="dbZero">すべて 0</button>
+      <button type="button" id="dbJazz">888000000</button>
+      <button type="button" id="dbMax">すべて 127</button>
+    </div>
+    <p class="note">0〜127 と 9 段階（0〜8）の対応はマニュアルに記載がありません。実機のドローバーを動かして、下の「受信の集計」に出る値を確かめてください。受信した値はスライダーにも反映されます。マニュアル・オルガンがオンのときは実際のドローバー位置が使われる（p.13）ため、CC が効かない可能性があります。</p>
+  </section>
+
+  <section aria-labelledby="h-pc">
+    <h2 id="h-pc">プログラム切替（p.24）</h2>
+    <div class="row">
+      <label>種別<select id="pcType">
+        <option value="0">プログラム（MSB 0）</option>
+        <option value="3">ピアノ（MSB 3）</option>
+        <option value="4">サンプル（MSB 4）</option>
+        <option value="6">ライブ（MSB 6）</option></select></label>
+      <label>Bank LSB<input type="number" id="pcLsb" min="0" max="127" value="0"></label>
+      <label>PC 番号<input type="number" id="pcNum" min="0" max="127" value="0"></label>
+      <button type="button" id="pcSend" class="primary">バンク付きで送信</button>
+      <button type="button" id="pcOnly">PC のみ送信</button>
+    </div>
+    <p class="note" id="pcHint"></p>
+  </section>
+
+  <details class="sec">
+    <summary>すべての CC（手動送信）</summary>
+    <div id="allcc"></div>
+    <p class="note">ON/OFF の「0 / 127」ボタンは仮の値です。実機が何を受け付けるかは実測で確認してください。</p>
+  </details>
+
+  <section aria-labelledby="h-mon">
+    <h2 id="h-mon">モニター</h2>
+    <div class="row" style="margin-bottom:8px">
+      <label><input type="checkbox" id="showNotes"> ノートも表示</label>
+      <label><input type="checkbox" id="pause"> 一時停止</label>
+      <button type="button" id="clearLog">ログを消去</button>
+    </div>
+    <div class="cols">
+      <div><div id="log" class="log" aria-label="MIDI ログ"></div></div>
+      <div>
+        <div class="row" style="margin-bottom:6px">
+          <strong>受信の集計</strong>
+          <button type="button" id="clearStats">クリア</button>
+          <button type="button" id="csv">CSV 保存</button>
+        </div>
+        <div class="tblwrap"><table>
+          <thead><tr><th>CC</th><th>名前</th><th>件数</th><th>最小</th><th>最大</th><th>出現した値</th></tr></thead>
+          <tbody id="stats"></tbody></table></div>
+        <p class="hint">選択中のチャンネルで受信した CC だけを集計します。ログには全チャンネルが出ます。</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+// ---- CC 表（取扱説明書 p.29）。第3要素 "t" は ON/OFF 系 ----
+const DRAWBAR_LABELS = ["16'","5⅓'","8'","4'","2⅔'","2'","1⅗'","1⅓'","1'"];
+const DRAWBAR_COLOR  = ["brown","brown","white","white","black","white","black","black","white"];
+const GROUPS = {
+  "共通":[["Volume",7],["Pan",10],["Sustain",64,"t"],["Ctrl Pedal (Expression)",11],["KBD Split / Ext.KBD To Lo / Dual Organ",3,"t"]],
+  "Organ":[["Organ Enable",9,"t"],["Organ Octave Shift",12],["Organ Sustain Pedal",47,"t"],["Organ Ctrl Pedal",48,"t"],["Organ Level",13],["Organ Model",14],["Organ Preset",15,"t"],["Organ Percussion Enable",25,"t"],["Organ Vibrato Type",26],["Organ Vibrato Enable",27,"t"],["Organ Percussion Harmonic",28],["Organ Percussion Speed",29],["Organ Percussion Level",30],["Organ Edit Lower Manual",8,"t"]],
+  "Piano":[["Piano Enable",33,"t"],["Piano Level",34],["Piano Octave Shift",35],["Piano Sustain Pedal",49,"t"],["Piano Ctrl Pedal",50,"t"],["Piano Type",36],["Piano Model",37],["Piano Variation",38],["Piano EQ",40]],
+  "Sample Synth":[["Sample Synth Enable",42,"t"],["Sample Synth Level",43],["Sample Synth Octave Shift",44],["Sample Synth Sustain Pedal",45,"t"],["Sample Synth Ctrl Pedal",46,"t"],["Sample Synth Attack",68],["Sample Synth Decay/Release",69],["Sample Synth Dynamics",72],["Sample Synth Filter",73,"t"]],
+  "Effect 1":[["Effect 1 Enable",82,"t"],["Effect 1 Type",83],["Effect 1 Source",84],["Effect 1 Ctrl Ped",85,"t"],["Effect 1 Rate",86]],
+  "Effect 2":[["Effect 2 Type",87],["Effect 2 Source",88],["Effect 2 Deep",89,"t"],["Effect 2 Rate",90],["Effect 2 Enable",91,"t"]],
+  "Delay":[["Delay Source",92],["Delay Amount",93],["Delay Rate",94],["Delay Feedback",95],["Delay Enable",97,"t"],["Delay Ping-pong",98,"t"]],
+  "Amp/Spkr":[["Amp/Spkr Type",100],["Amp/Spkr Drive",101],["Amp/Spkr Enable",118,"t"],["Amp/Spkr Source",119]],
+  "EQ":[["EQ Bass",102],["EQ Mid",103],["EQ Treble",104],["EQ Enable",105,"t"],["EQ Source",106],["EQ Mid Frequency",107]],
+  "Rotary":[["Rotary Speed",108]],
+  "Reverb":[["Reverb Bright",112,"t"],["Reverb Amount",113],["Reverb Type",115],["Reverb Enable",116,"t"]]
+};
+const NAMES = {0:"Bank Select MSB",32:"Bank Select LSB"};
+for (let i=0;i<9;i++) NAMES[16+i] = "Organ Drawbar "+(i+1);
+for (const g of Object.values(GROUPS)) for (const [n,cc] of g) NAMES[cc]=n;
+
+const $ = id => document.getElementById(id);
+const ctl = {}; // cc -> [{set(v)}]
+let access=null, out=null, inp=null;
+const ch = () => +$("selCh").value;
+
+// ---- 表示補助 ----
+function setStatus(msg, err){ const s=$("status"); s.textContent=msg; s.className="status"+(err?" err":""); }
+const hex = d => Array.from(d,x=>x.toString(16).padStart(2,"0").toUpperCase()).join(" ");
+function describe(d){
+  const t=d[0]&0xF0;
+  if(t===0xB0) return "CC"+d[1]+" = "+d[2]+(NAMES[d[1]]?"  ("+NAMES[d[1]]+")":"");
+  if(t===0xC0) return "PC "+d[1];
+  if(t===0x90) return d[2]? "Note On "+d[1]+" vel "+d[2] : "Note Off "+d[1];
+  if(t===0x80) return "Note Off "+d[1];
+  return hex(d);
+}
+function logLine(dir, d){
+  if($("pause").checked) return;
+  const t=d[0]&0xF0, isNote=(t===0x80||t===0x90);
+  if(isNote && !$("showNotes").checked) return;
+  const el=document.createElement("div");
+  el.className=dir==="TX"?"tx":"rx";
+  const chn=(d[0]<0xF0)?" ch"+((d[0]&15)+1):"";
+  el.innerHTML="<b>"+dir+"</b>"+chn+"  "+describe(d).replace(/&/g,"&amp;").replace(/</g,"&lt;")+"   ["+hex(d)+"]";
+  const log=$("log"); log.prepend(el);
+  while(log.children.length>300) log.lastChild.remove();
+}
+
+// ---- 送信 ----
+function send(bytes){
+  if(!out){ setStatus("出力ポートが選択されていません。先に「MIDI に接続」を押してください。", true); return false; }
+  try{ out.send(bytes); }catch(e){ setStatus("送信に失敗しました: "+e.message, true); return false; }
+  logLine("TX", bytes); return true;
+}
+const sendCC = (cc,v) => send([0xB0|(ch()-1), cc, v]);
+
+// ---- コントロール生成 ----
+function register(cc, fn){ (ctl[cc]=ctl[cc]||[]).push(fn); }
+
+function buildRack(){
+  const rack=$("rack");
+  for(let i=0;i<9;i++){
+    const cc=16+i, col=document.createElement("div"); col.className="db";
+    col.innerHTML='<span class="ft">'+DRAWBAR_LABELS[i]+'</span><span class="chip '+DRAWBAR_COLOR[i]+'"></span>'+
+      '<input type="range" min="0" max="127" value="0" aria-label="ドローバー '+(i+1)+'（'+DRAWBAR_LABELS[i]+'）">'+
+      '<output>0</output><span class="step"></span><span class="cc">CC'+cc+'</span>';
+    const r=col.querySelector("input"), o=col.querySelector("output"), st=col.querySelector(".step");
+    const show=v=>{ o.textContent=v; st.textContent=$("snap").checked?"段 "+Math.round(v/127*8):""; };
+    r.addEventListener("input",()=>{
+      let v=+r.value;
+      if($("snap").checked){ v=Math.round(Math.round(v/127*8)*127/8); r.value=v; }
+      show(v); sendCC(cc,v);
+    });
+    register(cc,{set:v=>{ r.value=v; show(v); }, el:r, show});
+    rack.appendChild(col);
+  }
+  const setAll = vals => vals.forEach((v,i)=>{ const f=ctl[16+i][0]; f.set(v); sendCC(16+i,v); });
+  const step = n => Math.round(n*127/8);
+  $("dbZero").onclick=()=>setAll(Array(9).fill(0));
+  $("dbMax").onclick =()=>setAll(Array(9).fill(127));
+  $("dbJazz").onclick=()=>setAll("888000000".split("").map(c=>step(+c)));
+  $("snap").onchange=()=>{ for(let i=0;i<9;i++){ const f=ctl[16+i][0]; f.show(+f.el.value); } };
+}
+
+function buildAll(){
+  const root=$("allcc");
+  for(const [g,items] of Object.entries(GROUPS)){
+    const box=document.createElement("div"); box.className="group";
+    box.innerHTML="<h3>"+g+"</h3>";
+    for(const [name,cc,kind] of items){
+      const row=document.createElement("div"); row.className="ccrow";
+      row.innerHTML='<span>'+name+'</span><span class="cc">CC'+cc+'</span>'+
+        '<input type="range" min="0" max="127" value="0" aria-label="'+name+'">'+
+        '<input type="number" min="0" max="127" value="0" aria-label="'+name+' の値">'+
+        '<span class="btns">'+(kind==="t"?'<button type="button" data-v="0">0</button><button type="button" data-v="127">127</button>':'')+'</span>';
+      const r=row.querySelector("input[type=range]"), n=row.querySelector("input[type=number]");
+      const set=v=>{ r.value=v; n.value=v; };
+      r.addEventListener("input",()=>{ n.value=r.value; sendCC(cc,+r.value); });
+      n.addEventListener("change",()=>{ const v=Math.max(0,Math.min(127,Math.round(+n.value||0))); set(v); sendCC(cc,v); });
+      row.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const v=+b.dataset.v; set(v); sendCC(cc,v); });
+      register(cc,{set});
+      box.appendChild(row);
+    }
+    root.appendChild(box);
+  }
+}
+
+// ---- プログラム切替 ----
+const PC_HINT = {
+  "0":"プログラム: LSB 0〜25（バンク A〜Z）、PC 0〜15。表示番号 11〜44 との対応はマニュアルに記載がありません。",
+  "3":"ピアノ: LSB 0〜5、PC 0〜X（X は本機のメモリ内のピアノ数）。",
+  "4":"サンプル: LSB 0〜X、PC 0〜49（X は本機のメモリ内のサンプル数）。",
+  "6":"ライブ: LSB 0〜1、PC 0〜3。"
+};
+function updatePcHint(){ $("pcHint").textContent = PC_HINT[$("pcType").value]+" バンク・セレクトを含まない PC は、現在選択中のバンクに適用されます（p.24）。"; }
+function clamp(id){ const e=$(id); const v=Math.max(0,Math.min(127,Math.round(+e.value||0))); e.value=v; return v; }
+function setupPc(){
+  $("pcType").onchange=updatePcHint; updatePcHint();
+  $("pcSend").onclick=()=>{
+    const c=ch()-1, msb=+$("pcType").value, lsb=clamp("pcLsb"), pc=clamp("pcNum");
+    if(send([0xB0|c,0,msb]) && send([0xB0|c,32,lsb])) send([0xC0|c,pc]);
+  };
+  $("pcOnly").onclick=()=>send([0xC0|(ch()-1), clamp("pcNum")]);
+}
+
+// ---- 受信と集計 ----
+const stats = {}; let dirty=false;
+function onMsg(e){
+  const d=e.data; if(!d||d[0]>=0xF8) return; // リアルタイム・メッセージは無視
+  logLine("RX", d);
+  if((d[0]&0xF0)!==0xB0) return;
+  if(((d[0]&15)+1)!==ch()) return;
+  const cc=d[1], v=d[2];
+  (ctl[cc]||[]).forEach(f=>f.set(v));
+  const s=stats[cc]||(stats[cc]={n:0,min:127,max:0,vals:new Set()});
+  s.n++; s.min=Math.min(s.min,v); s.max=Math.max(s.max,v); s.vals.add(v);
+  if(!dirty){ dirty=true; requestAnimationFrame(renderStats); }
+}
+function renderStats(){
+  dirty=false;
+  const rows=Object.keys(stats).map(Number).sort((a,b)=>a-b).map(cc=>{
+    const s=stats[cc], vals=[...s.vals].sort((a,b)=>a-b);
+    return "<tr><td class='n'>"+cc+"</td><td>"+(NAMES[cc]||"（表にない CC）")+"</td><td class='n'>"+s.n+"</td><td class='n'>"+s.min+"</td><td class='n'>"+s.max+"</td><td class='n'>"+vals.slice(0,24).join(", ")+(vals.length>24?" …("+vals.length+"種)":"")+"</td></tr>";
+  });
+  $("stats").innerHTML=rows.join("");
+}
+function saveCsv(){
+  const lines=["cc,name,count,min,max,values"];
+  for(const cc of Object.keys(stats).map(Number).sort((a,b)=>a-b)){
+    const s=stats[cc]; lines.push([cc,'"'+(NAMES[cc]||"")+'"',s.n,s.min,s.max,'"'+[...s.vals].sort((a,b)=>a-b).join(" ")+'"'].join(","));
+  }
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv"}));
+  a.download="nord-electro6-cc-stats.csv"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+// ---- 接続 ----
+function fillSelect(sel, ports, prev){
+  sel.innerHTML="";
+  const none=document.createElement("option"); none.value=""; none.textContent=ports.length?"選択してください":"ポートがありません"; sel.appendChild(none);
+  ports.forEach(p=>{ const o=document.createElement("option"); o.value=p.id; o.textContent=p.name||p.id; sel.appendChild(o); });
+  if(prev && ports.some(p=>p.id===prev)) sel.value=prev;
+  else { const n=ports.find(p=>/nord/i.test(p.name||"")); if(n) sel.value=n.id; }
+}
+function bindPorts(){
+  out = $("selOut").value ? access.outputs.get($("selOut").value) : null;
+  if(inp) inp.onmidimessage=null;
+  inp = $("selIn").value ? access.inputs.get($("selIn").value) : null;
+  if(inp) inp.onmidimessage=onMsg;
+  setStatus("出力: "+(out?out.name:"未選択")+" / 入力: "+(inp?inp.name:"未選択"));
+}
+function refreshPorts(){
+  fillSelect($("selOut"), [...access.outputs.values()], $("selOut").value);
+  fillSelect($("selIn"),  [...access.inputs.values()],  $("selIn").value);
+  bindPorts();
+}
+async function connect(){
+  if(!navigator.requestMIDIAccess){ setStatus("このブラウザは Web MIDI に対応していません。Chrome、Edge、または Firefox 108 以降で開いてください。", true); return; }
+  try{ access = await navigator.requestMIDIAccess(); }
+  catch(e){ setStatus("MIDI へのアクセスが許可されませんでした（"+e.message+"）。ブラウザの許可設定を確認してください。", true); return; }
+  access.onstatechange=refreshPorts;
+  refreshPorts();
+  if(!access.outputs.size && !access.inputs.size) setStatus("MIDI ポートが見つかりません。Nord Electro 6 を USB で接続して電源を入れ、もう一度お試しください。", true);
+}
+
+// ---- 初期化 ----
+(function init(){
+  const sc=$("selCh"); for(let i=1;i<=16;i++){ const o=document.createElement("option"); o.value=i; o.textContent=i; sc.appendChild(o); }
+  buildRack(); buildAll(); setupPc();
+  $("btnConnect").onclick=connect;
+  $("selOut").onchange=bindPorts; $("selIn").onchange=bindPorts;
+  $("clearLog").onclick=()=>{ $("log").innerHTML=""; };
+  $("clearStats").onclick=()=>{ for(const k in stats) delete stats[k]; renderStats(); };
+  $("csv").onclick=saveCsv;
+  setStatus("「MIDI に接続」を押すと、ブラウザが MIDI の使用許可を確認します。");
+})();
+</script>
+</body>
+</html>
