@@ -4,7 +4,9 @@ Web MIDI API で Nord Electro 6 を操作・観測する実験用ツール。実
 
 ## ファイル
 - `nord-electro6-web-midi.html` — 単一ページの UI（外部ライブラリなし）
-- `cc-map.js` — CC 表と名前表。HTML から `<script src="cc-map.js">` で読み込む
+- `cc-map.js` — CC 表と名前表（マニュアル p.29）、実測 `MEASURED`、仮説 `HYPOTHESES`。HTML から `<script src="cc-map.js">` で読み込む
+- `measurements/` — 実測の生データ（CSV と条件メモ）。置き方は measurements/README.md
+- `tests/` — jsdom + ダミー MIDIAccess のテスト（`npm test`）。jsdom はテスト専用
 - `nord-electro6-midi-cc.xlsx` — CC リスト（p.29）、PC/バンク（p.24）、MIDI 設定メモ、実測 TODO
 - マニュアル（日本語 PDF、本文は OS v1.18 版）: https://www.nordkeyboards.jp/wp-content/uploads/2023/10/Nord-Electro-6_User-Manual_v1.19_JP.pdf
 
@@ -21,3 +23,10 @@ Web MIDI API で Nord Electro 6 を操作・観測する実験用ツール。実
 - シート: 使い方 / CCリスト / PC_バンク / MIDI設定 / 実測TODO
 - 入力欄（黄色 + 青文字）: 使い方!B8, B9, B12、CCリスト!I5:I86（実測メモ）、実測TODO!D4:E12
 - CCリストの D・F 列、使い方!B13・B16:B27 は数式
+
+## 実測を反映する手順
+1. 受け取った CSV / メモを `measurements/YYYY-MM-DD_内容.csv`（と同名の `.md`）として保存し、コミットする。
+2. `cc-map.js` の `MEASURED` の末尾に 1 件ずつ追記する（日付・OS・モデル・ch・操作・source 必須）。古い測定は消さない。
+3. 関係する `HYPOTHESES` の status を更新する（実測で支持 / 否定）。
+4. xlsx は CCリスト!I 列と 実測TODO!D:E 列だけに書く。書式: `[日付 / OS / モデル / chN] 実測: …（measurements/…）`。書いたあと数式セルが残っていることを確認する。
+5. `npm test` を通してからコミットする。
