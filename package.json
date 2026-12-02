@@ -1,0 +1,7 @@
+{
+  "name": "nord-electro6-web-midi",
+  "private": true,
+  "description": "テスト専用。HTML 本体は外部ライブラリなしで file:// から動く",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}
