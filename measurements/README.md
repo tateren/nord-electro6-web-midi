@@ -1,7 +1,7 @@
 # 実測データ
 
 実機で測った生データ（HTML の「CSV 保存」で出した CSV、操作メモ）をそのまま置く場所です。
-ここにあるファイルが、`cc-map.js` の `MEASURED` と xlsx の「実測メモ」の根拠になります。
+ここにあるファイルが、`cc-map.js` の `MEASURED`（と、そこから生成する docs/cc-list.md）の根拠になります。
 
 ## ファイル名
 `YYYY-MM-DD_内容.csv`（例: `2026-12-03_drawbar1-steps.csv`）
