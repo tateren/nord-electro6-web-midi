@@ -1,6 +1,6 @@
 // Nord Electro 6 の CC 表と名前表。nord-electro6-web-midi.html から <script src> で読み込む。
 // file:// で動かすため JSON + fetch ではなく、グローバル定数として定義する。
-// 情報の区分: CC 番号とパラメーター名は「マニュアル記載」（JP p.29 / EN p.33。2 つの版で同じ。違う行はコメントで示す）。
+// 情報の区分: CC 番号とパラメーター名は「マニュアル記載」（EN p.33 / JP p.29）。版で違う行は MANUAL_DIFFS を見る。
 //   第3要素 "t" は ON/OFF 系とみなした UI 上の区分で、値の閾値は未実測。
 "use strict";
 
@@ -24,7 +24,7 @@ const GROUPS = {
   "Effect 1":[["Effect 1 Enable",82,"t"],["Effect 1 Type",83],["Effect 1 Source",84],["Effect 1 Ctrl Ped",85,"t"],["Effect 1 Rate",86]],
   "Effect 2":[["Effect 2 Type",87],["Effect 2 Source",88],["Effect 2 Deep",89,"t"],["Effect 2 Rate",90],["Effect 2 Enable",91,"t"]],
   "Delay":[["Delay Source",92],["Delay Amount",93],["Delay Rate",94],["Delay Feedback",95],["Delay Enable",97,"t"],["Delay Ping-pong",98,"t"]],
-  "Amp/Spkr":[["Amp/Spkr Type",100],["Amp/Spkr Drive（EN p.33: CC117）",117],["Amp/Spkr Drive（JP p.29: CC101）",101],["Amp/Spkr Enable",118,"t"],["Amp/Spkr Source",119]],
+  "Amp/Spkr":[["Amp/Spkr Type",100],["Amp/Spkr Drive",117],["Amp/Spkr Enable",118,"t"],["Amp/Spkr Source",119]],
   "EQ":[["EQ Bass",102],["EQ Mid",103],["EQ Treble",104],["EQ Enable",105,"t"],["EQ Source",106],["EQ Mid Frequency",107]],
   "Rotary":[["Rotary Speed",108]],
   "Reverb":[["Reverb Bright",112,"t"],["Reverb Amount",113],["Reverb Type",115],["Reverb Enable",116,"t"]]
@@ -48,7 +48,7 @@ const PC_TYPES = [
 // ---- マニュアルの版による食い違い ----
 // どちらもマニュアル記載。実機（OS v2.62）でどちらが正しいかは実測で決める。決まったら status と measured を更新する
 const MANUAL_DIFFS = [
-  {id:"amp-drive-cc", what:"Amp/Spkr Drive の CC 番号", jp:"CC101（JP p.29）", en:"CC117（EN p.33）", status:"未実測",
+  {id:"amp-drive-cc", what:"Amp/Spkr Drive の CC 番号", jp:"CC101（JP p.29）", en:"CC117（EN p.33）", status:"実測で EN が正しい（2026-12-03、OS v2.62）",
    how:"実機の DRIVE ノブを回し、届く CC 番号を見る"},
   {id:"program-pc-range", what:"プログラムの Bank LSB / PC の範囲", jp:"LSB 0〜25、PC 0〜15（JP p.24）", en:"LSB 0〜3、PC 0〜127（EN p.26）", status:"未実測",
    how:"実機でプログラムを切り替え、届く LSB と PC を見る"},
@@ -78,9 +78,25 @@ for (let i=0;i<9;i++) MEASURED.push({
   note:"受信件数は 1 本あたり 217〜246 件で、値が変わる回数より多い。steps は昇順に段へ当てた対応"
 });
 
+// 2026-12-03: 実機の DRIVE ノブを回すと CC117 が届いた（値の一覧は記録なし）
+MEASURED.push({cc:117, date:"2026-12-03", os:"v2.62", model:"Electro 6D 73", ch:1,
+  op:"実機の Amp/Spkr の DRIVE ノブを回した（実機 → PC の送信）",
+  source:"measurements/2026-12-03_amp-drive-cc.md", note:"EN p.33 と一致、JP p.29（CC101）とは違う。接続は報告なし（要確認）"});
+
+// ---- プログラムチェンジの実測（MEASURED_PC）----
+// 1 件 = 1 回の測定。received は表示番号ごとに受信した MSB / LSB / PC
+const MEASURED_PC = [
+  {date:"2026-12-03", os:"v2.62", model:"Electro 6D 73", ch:1,
+   op:"実機でプログラムを A:11 → A:14、A:21 → A:24 の順に切り替えた（実機 → PC の送信）",
+   source:"measurements/2026-12-03_program-pc-a11-a24.md",
+   note:"切り替えごとに CC0（MSB）→ CC32（LSB）→ PC の順で届いた。接続は報告なし（要確認）",
+   received:[["A:11",0,0,0],["A:12",0,0,1],["A:13",0,0,2],["A:14",0,0,3],["A:21",0,0,4],["A:22",0,0,5],["A:23",0,0,6],["A:24",0,0,7]]
+     .map(([display,msb,lsb,pc])=>({display,msb,lsb,pc}))},
+];
+
 // ---- 仮説（HYPOTHESES）----
 // 未検証の推測。UI では「仮」と表示し、事実として扱わない。検証したら status を更新し、結果は MEASURED に書く。
-// status: "未検証" | "実測で支持" | "実測で否定"
+// status: "未検証" | "一部を実測で支持" | "実測で支持" | "実測で否定"
 const HYPOTHESES = [
   {id:"drawbar-steps", cc:[16,17,18,19,20,21,22,23,24], status:"実測で否定",
    text:"ドローバーの 0〜8 段は、0〜127 を 8 等分して丸めた値（0, 16, 32, 48, 64, 79, 95, 111, 127）に対応する。"+
@@ -93,8 +109,9 @@ const HYPOTHESES = [
    text:"ピアノの LSB 0〜5 は JP p.15 のカテゴリー 6 種に対応する（順序は未記載）"},
   {id:"live-pc", cc:null, status:"未検証",
    text:"ライブの PC 0〜7 は、ライブ・プログラム A:1〜4、B:1〜4 にこの順で対応する（EN p.9・p.26 からの推測。JP p.24 では LSB 0〜1・PC 0〜3）"},
-  {id:"program-pc-order", cc:null, status:"未検証",
-   text:"バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない）"},
+  {id:"program-pc-order", cc:null, status:"一部を実測で支持",
+   text:"バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない）。"+
+        "→ 2026-12-03 の実測で A:11〜A:24 = PC 0〜7 を確認。31〜44 と他のバンクは未確認"},
 ];
 
 // 指定した CC の最新の実測（なければ null）。key を渡すと、その項目を持つ実測に限る

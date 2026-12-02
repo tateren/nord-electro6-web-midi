@@ -76,8 +76,7 @@
 | 97 | Delay Enable | Delay | ON/OFF（UI 上の区分） |  |  |
 | 98 | Delay Ping-pong | Delay | ON/OFF（UI 上の区分） |  |  |
 | 100 | Amp/Spkr Type | Amp/Spkr |  |  |  |
-| 117 | Amp/Spkr Drive（EN p.33: CC117） | Amp/Spkr |  |  | 版違い amp-drive-cc |
-| 101 | Amp/Spkr Drive（JP p.29: CC101） | Amp/Spkr |  |  | 版違い amp-drive-cc |
+| 117 | Amp/Spkr Drive | Amp/Spkr |  | 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1: CC117 が届いた | 版違い amp-drive-cc（実測で EN が正しい（2026-12-03、OS v2.62）） |
 | 118 | Amp/Spkr Enable | Amp/Spkr | ON/OFF（UI 上の区分） |  |  |
 | 119 | Amp/Spkr Source | Amp/Spkr |  |  |  |
 | 102 | EQ Bass | EQ |  |  |  |
@@ -96,9 +95,22 @@
 
 | 項目 | EN | JP | 状態 |
 |---|---|---|---|
-| Amp/Spkr Drive の CC 番号 | CC117（EN p.33） | CC101（JP p.29） | 未実測 |
+| Amp/Spkr Drive の CC 番号 | CC117（EN p.33） | CC101（JP p.29） | 実測で EN が正しい（2026-12-03、OS v2.62） |
 | プログラムの Bank LSB / PC の範囲 | LSB 0〜3、PC 0〜127（EN p.26） | LSB 0〜25、PC 0〜15（JP p.24） | 未実測 |
 | ライブの Bank LSB / PC の範囲 | LSB 0、PC 0〜7（EN p.26） | LSB 0〜1、PC 0〜3（JP p.24） | 未実測 |
+
+## プログラムチェンジの実測
+
+| 日付 / 条件 | 表示 | MSB | LSB | PC | 出典 |
+|---|---|---:|---:|---:|---|
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:11 | 0 | 0 | 0 | measurements/2026-12-03_program-pc-a11-a24.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:12 | 0 | 0 | 1 | measurements/2026-12-03_program-pc-a11-a24.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:13 | 0 | 0 | 2 | measurements/2026-12-03_program-pc-a11-a24.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:14 | 0 | 0 | 3 | measurements/2026-12-03_program-pc-a11-a24.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:21 | 0 | 0 | 4 | measurements/2026-12-03_program-pc-a11-a24.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:22 | 0 | 0 | 5 | measurements/2026-12-03_program-pc-a11-a24.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:23 | 0 | 0 | 6 | measurements/2026-12-03_program-pc-a11-a24.md |
+| 2026-12-03 / OS v2.62 / Electro 6D 73 / ch1 | A:24 | 0 | 0 | 7 | measurements/2026-12-03_program-pc-a11-a24.md |
 
 ## 仮説
 
@@ -109,6 +121,6 @@
 | bank-select-msb | 未検証 | CC 表（JP p.29 / EN p.33）の Bank Select 行に印字された 0/6/3/4 は MSB の値（JP p.24 / EN p.26 の表と照合した解釈） |
 | piano-lsb-category | 未検証 | ピアノの LSB 0〜5 は JP p.15 のカテゴリー 6 種に対応する（順序は未記載） |
 | live-pc | 未検証 | ライブの PC 0〜7 は、ライブ・プログラム A:1〜4、B:1〜4 にこの順で対応する（EN p.9・p.26 からの推測。JP p.24 では LSB 0〜1・PC 0〜3） |
-| program-pc-order | 未検証 | バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない） |
+| program-pc-order | 一部を実測で支持 | バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない）。→ 2026-12-03 の実測で A:11〜A:24 = PC 0〜7 を確認。31〜44 と他のバンクは未確認 |
 
-測定の件数: 9
+測定の件数: CC 10 件、プログラムチェンジ 1 件

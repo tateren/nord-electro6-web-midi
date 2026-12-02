@@ -60,7 +60,7 @@ test("cc-map.js の表が読み込まれ、UI が組み立てられる", async (
   // GROUPS の全項目（ドローバーを除く）が手動送信の行になる
   const n = w.eval("Object.values(GROUPS).reduce((a,g)=>a+g.length,0)");
   assert.equal($("allcc").querySelectorAll(".ccrow").length, n);
-  assert.equal(n, 69); // マニュアル CC 表 83 行 − Bank 5 行 − ドローバー 9 行 + Drive の版違い 1 行
+  assert.equal(n, 68); // マニュアル CC 表 83 行 − Bank 5 行 − ドローバー 9 行
 });
 
 test("ポート自動選択と CC / PC の送信バイト", async () => {
@@ -163,10 +163,15 @@ test("英語版の PC 範囲と版の食い違いが表示される", async () =
   $("pcType").value = "3"; $("pcType").dispatchEvent(new w.Event("change"));
   assert.match($("pcHint").textContent, /JP p\.24 も同じ/);
   assert.equal($("diffs").querySelectorAll("tr").length, 3);
-  // Drive は CC117 と CC101 の両方を送れる
+  // Drive は実測で CC117 に決まった
   const ccs = [...$("allcc").querySelectorAll(".cc")].map(e => e.textContent);
-  assert.ok(ccs.includes("CC117") && ccs.includes("CC101"));
-  assert.equal(w.eval("NAMES[117]"), "Amp/Spkr Drive（EN p.33: CC117）");
+  assert.ok(ccs.includes("CC117") && !ccs.includes("CC101"));
+  assert.equal(w.eval("NAMES[117]"), "Amp/Spkr Drive");
+  assert.match($("diffs").textContent, /実測で EN が正しい/);
+  // プログラムの実測が説明の下に出る（ピアノには出ない）
+  assert.equal($("pcMeasured").textContent, "");
+  $("pcType").value = "0"; $("pcType").dispatchEvent(new w.Event("change"));
+  assert.match($("pcMeasured").textContent, /A:11 = LSB 0・PC 0、.*A:24 = LSB 0・PC 7/);
 });
 
 test("docs/cc-list.md が cc-map.js と一致している（ずれていたら npm run gen）", () => {

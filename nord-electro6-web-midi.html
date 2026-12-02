@@ -109,6 +109,7 @@ h3.sub{font-size:13px;margin:12px 0 6px;color:var(--sub)}
       <button type="button" id="pcOnly">PC のみ送信</button>
     </div>
     <p class="note" id="pcHint"></p>
+    <p class="note" id="pcMeasured"></p>
   </section>
 
   <details class="sec">
@@ -266,6 +267,9 @@ function updatePcHint(){
     (same ? "JP p.24 も同じ。" : "JP p.24 では LSB "+t.jp.lsb+"、PC "+t.jp.pc+"（版で違う。実機での確認待ち）。")+
     (t.note ? " "+t.note+"。" : "")+(/X/.test(t.en.lsb+t.en.pc) ? " X はメモリ内のピアノ数 / サンプル数。" : "")+
     " バンク・セレクトを含まない PC は、現在選択中のプログラムまたはライブのバンクに適用される（JP p.24。EN には記載なし）。";
+  const ms=MEASURED_PC.filter(m=>m.received.some(r=>r.msb===t.msb));
+  $("pcMeasured").textContent = ms.map(m=>"実測 "+m.date+" / OS "+m.os+" / "+m.model+" / ch"+m.ch+": "+
+    m.received.filter(r=>r.msb===t.msb).map(r=>r.display+" = LSB "+r.lsb+"・PC "+r.pc).join("、")+"（"+m.source+"）").join(" ");
 }
 function clamp(id){ const e=$(id); const v=Math.max(0,Math.min(127,Math.round(+e.value||0))); e.value=v; return v; }
 function setupPc(){

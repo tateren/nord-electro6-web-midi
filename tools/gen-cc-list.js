@@ -11,12 +11,12 @@ const OUT = path.join(ROOT, "docs", "cc-list.md");
 function load() {
   const ctx = {};
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "cc-map.js"), "utf8") +
-    "\n;this.R={GROUPS,MEASURED,HYPOTHESES,MANUAL_DIFFS,PC_TYPES,measuredFor};", ctx);
+    "\n;this.R={GROUPS,MEASURED,MEASURED_PC,HYPOTHESES,MANUAL_DIFFS,PC_TYPES,measuredFor};", ctx);
   return ctx.R;
 }
 
 function render() {
-  const { GROUPS, MEASURED, HYPOTHESES, MANUAL_DIFFS, PC_TYPES, measuredFor } = load();
+  const { GROUPS, MEASURED, MEASURED_PC, HYPOTHESES, MANUAL_DIFFS, PC_TYPES, measuredFor } = load();
   const esc = s => String(s).replace(/\|/g, "\\|");
   const rows = [];
   for (const t of PC_TYPES) rows.push(["0", "Bank Select MSB " + t.name, "共通", "", "値 " + t.msb + " で種別を指定（EN p.26 / JP p.24）"]);
@@ -32,9 +32,9 @@ function render() {
     const m = cc === 0 || cc === 32 ? null : measuredFor(cc);
     const meas = m ? m.date + " / OS " + m.os + " / " + m.model + " / ch" + m.ch + ": " +
       (m.steps ? "段 0〜8 = " + m.steps.join(", ") : m.states ? Object.entries(m.states).map(([k, v]) => k + "=" + v).join(", ")
-        : m.observed ? "値 " + m.observed.join(", ") : "") : "";
+        : m.observed ? "値 " + m.observed.join(", ") : "CC" + m.cc + " が届いた") : "";
     const hyp = HYPOTHESES.filter(h => h.cc && h.cc.includes(cc) && h.status !== "実測で否定").map(h => "仮説 " + h.id);
-    const diff = MANUAL_DIFFS.filter(d => d.what.includes(r[1].replace(/（.*$/, ""))).map(d => "版違い " + d.id);
+    const diff = MANUAL_DIFFS.filter(d => d.what.includes(r[1].replace(/（.*$/, ""))).map(d => "版違い " + d.id + "（" + d.status + "）");
     r.push(meas, [r[4], ...hyp, ...diff].filter(Boolean).join("、"));
     r.splice(4, 1);
   }
@@ -57,13 +57,19 @@ function render() {
     "|---|---|---|---|",
     ...MANUAL_DIFFS.map(d => "| " + [d.what, d.en, d.jp, d.status].map(esc).join(" | ") + " |"),
     "",
+    "## プログラムチェンジの実測",
+    "",
+    "| 日付 / 条件 | 表示 | MSB | LSB | PC | 出典 |",
+    "|---|---|---:|---:|---:|---|",
+    ...MEASURED_PC.flatMap(m => m.received.map(r => "| " + [m.date + " / OS " + m.os + " / " + m.model + " / ch" + m.ch, r.display, r.msb, r.lsb, r.pc, m.source].map(esc).join(" | ") + " |")),
+    "",
     "## 仮説",
     "",
     "| id | 状態 | 内容 |",
     "|---|---|---|",
     ...HYPOTHESES.map(h => "| " + [h.id, h.status, h.text].map(esc).join(" | ") + " |"),
     "",
-    "測定の件数: " + MEASURED.length,
+    "測定の件数: CC " + MEASURED.length + " 件、プログラムチェンジ " + MEASURED_PC.length + " 件",
     "",
   ];
   return lines.join("\n");
