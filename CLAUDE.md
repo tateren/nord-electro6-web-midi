@@ -28,5 +28,5 @@ Web MIDI API で Nord Electro 6 を操作・観測する実験用ツール。実
 1. 受け取った CSV / メモを `measurements/YYYY-MM-DD_内容.csv`（と同名の `.md`）として保存し、コミットする。
 2. `cc-map.js` の `MEASURED` の末尾に 1 件ずつ追記する（日付・OS・モデル・ch・操作・source 必須）。古い測定は消さない。
 3. 関係する `HYPOTHESES` の status を更新する（実測で支持 / 否定）。
-4. xlsx は CCリスト!I 列と 実測TODO!D:E 列だけに書く。書式: `[日付 / OS / モデル / chN] 実測: …（measurements/…）`。書いたあと数式セルが残っていることを確認する。
+4. xlsx は CCリスト!I 列と 実測TODO!D:E 列だけに、`uv run --with openpyxl python tools/xlsx_set.py "シート!セル=文" …` で書く（入力欄以外・既存値の上書き・数式や書式の変化を検出して止まる）。書式: `[日付 / OS / モデル / chN] 実測: …（measurements/…）`。書いたあと数式セルが残っていることを確認する。
 5. `npm test` を通してからコミットする。
