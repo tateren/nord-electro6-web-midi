@@ -65,6 +65,7 @@ th{position:sticky;top:0;background:var(--panel)}
 td.n{font-family:var(--mono)}
 .hint{color:var(--sub);font-size:12.5px}
 .badge{display:inline-block;font:11px/1.4 inherit;padding:0 5px;border-radius:3px;border:1px solid var(--line);color:var(--sub);margin-left:4px;cursor:help}
+h3.sub{font-size:13px;margin:12px 0 6px;color:var(--sub)}
 .badge.m{border-color:var(--red);color:var(--red)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -72,7 +73,7 @@ td.n{font-family:var(--mono)}
 <body>
 <div class="wrap">
   <h1>Nord Electro 6 Web MIDI ラボ</h1>
-  <p class="lead">CC とプログラムチェンジを送り、実機から届く値を記録して、マニュアルに載っていない値の対応を調べるための実験用ページです。CC 番号は取扱説明書 p.29、バンク・セレクトは p.24 に基づきます。</p>
+  <p class="lead">CC とプログラムチェンジを送り、実機から届く値を記録して、マニュアルに載っていない値の対応を調べるための実験用ページです。CC 番号とバンク・セレクトは、英語版マニュアル（OS v2.6x、Edition J。以下 EN）と日本語版（OS v1.18。以下 JP）に基づきます。実機の OS に近いのは EN です。</p>
 
   <section aria-labelledby="h-conn">
     <h2 id="h-conn">接続</h2>
@@ -83,7 +84,7 @@ td.n{font-family:var(--mono)}
       <label>チャンネル<select id="selCh"></select></label>
     </div>
     <div id="status" class="status" role="status" aria-live="polite"></div>
-    <p class="note">実機側の設定: システム・メニュー 11 のグローバル・チャンネル（デフォルト 1）と、メニュー 12 の CC / PC（デフォルトは Send & Receive）を確認してください（p.27）。USB と 5 ピン MIDI は同時に使えます（p.28）。</p>
+    <p class="note">実機側の設定: システム・メニュー 11 のグローバル・チャンネル（デフォルト 1）と、メニュー 12 の CC / PC（デフォルトは Send & Receive）を確認してください（EN p.30 / JP p.27）。USB と 5 ピン MIDI は同時に使えます（EN p.32 / JP p.28）。</p>
   </section>
 
   <section aria-labelledby="h-db">
@@ -95,17 +96,13 @@ td.n{font-family:var(--mono)}
       <button type="button" id="dbJazz">888000000</button>
       <button type="button" id="dbMax">すべて 127</button>
     </div>
-    <p class="note">0〜127 と 9 段階（0〜8）の対応はマニュアルに記載がありません。実機のドローバーを動かして、下の「受信の集計」に出る値を確かめてください。受信した値はスライダーにも反映されます。マニュアル・オルガンがオンのときは実際のドローバー位置が使われる（p.13）ため、CC が効かない可能性があります。</p>
+    <p class="note">0〜127 と 9 段階（0〜8）の対応はマニュアルに記載がありません。実機のドローバーを動かして、下の「受信の集計」に出る値を確かめてください。受信した値はスライダーにも反映されます。マニュアル・オルガンがオンのときは実際のドローバー位置が使われる（EN p.11 / JP p.13）ため、CC が効かない可能性があります。</p>
   </section>
 
   <section aria-labelledby="h-pc">
-    <h2 id="h-pc">プログラム切替（p.24）</h2>
+    <h2 id="h-pc">プログラム切替（EN p.26 / JP p.24）</h2>
     <div class="row">
-      <label>種別<select id="pcType">
-        <option value="0">プログラム（MSB 0）</option>
-        <option value="3">ピアノ（MSB 3）</option>
-        <option value="4">サンプル（MSB 4）</option>
-        <option value="6">ライブ（MSB 6）</option></select></label>
+      <label>種別<select id="pcType"></select></label>
       <label>Bank LSB<input type="number" id="pcLsb" min="0" max="127" value="0"></label>
       <label>PC 番号<input type="number" id="pcNum" min="0" max="127" value="0"></label>
       <button type="button" id="pcSend" class="primary">バンク付きで送信</button>
@@ -121,7 +118,12 @@ td.n{font-family:var(--mono)}
   </details>
 
   <details class="sec">
-    <summary>仮説の一覧（未検証の推測）</summary>
+    <summary>マニュアルの版による食い違いと仮説</summary>
+    <h3 class="sub">マニュアルの版による食い違い（どちらもマニュアル記載。実機での確認待ち）</h3>
+    <div class="tblwrap"><table>
+      <thead><tr><th>項目</th><th>EN（OS v2.6x）</th><th>JP（OS v1.18）</th><th>状態</th><th>確かめ方</th></tr></thead>
+      <tbody id="diffs"></tbody></table></div>
+    <h3 class="sub">仮説（未検証の推測）</h3>
     <div class="tblwrap"><table>
       <thead><tr><th>状態</th><th>CC</th><th>内容</th></tr></thead>
       <tbody id="hyp"></tbody></table></div>
@@ -257,15 +259,17 @@ function buildAll(){
 }
 
 // ---- プログラム切替 ----
-const PC_HINT = {
-  "0":"プログラム: LSB 0〜25（バンク A〜Z）、PC 0〜15。表示番号 11〜44 との対応はマニュアルに記載がありません。",
-  "3":"ピアノ: LSB 0〜5、PC 0〜X（X は本機のメモリ内のピアノ数）。",
-  "4":"サンプル: LSB 0〜X、PC 0〜49（X は本機のメモリ内のサンプル数）。",
-  "6":"ライブ: LSB 0〜1、PC 0〜3。"
-};
-function updatePcHint(){ $("pcHint").textContent = PC_HINT[$("pcType").value]+" バンク・セレクトを含まない PC は、現在選択中のバンクに適用されます（p.24）。"; }
+function updatePcHint(){
+  const t=PC_TYPES.find(x=>x.msb===+$("pcType").value);
+  const same = t.en.lsb===t.jp.lsb && t.en.pc===t.jp.pc;
+  $("pcHint").textContent = t.name+": EN p.26 では LSB "+t.en.lsb+"、PC "+t.en.pc+"。"+
+    (same ? "JP p.24 も同じ。" : "JP p.24 では LSB "+t.jp.lsb+"、PC "+t.jp.pc+"（版で違う。実機での確認待ち）。")+
+    (t.note ? " "+t.note+"。" : "")+(/X/.test(t.en.lsb+t.en.pc) ? " X はメモリ内のピアノ数 / サンプル数。" : "")+
+    " バンク・セレクトを含まない PC は、現在選択中のプログラムまたはライブのバンクに適用される（JP p.24。EN には記載なし）。";
+}
 function clamp(id){ const e=$(id); const v=Math.max(0,Math.min(127,Math.round(+e.value||0))); e.value=v; return v; }
 function setupPc(){
+  for(const t of PC_TYPES){ const o=document.createElement("option"); o.value=t.msb; o.textContent=t.name+"（MSB "+t.msb+"）"; $("pcType").appendChild(o); }
   $("pcType").onchange=updatePcHint; updatePcHint();
   $("pcSend").onclick=()=>{
     const c=ch()-1, msb=+$("pcType").value, lsb=clamp("pcLsb"), pc=clamp("pcNum");
@@ -277,6 +281,7 @@ function setupPc(){
 // ---- 仮説の一覧 ----
 function renderHypotheses(){
   const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  $("diffs").innerHTML=MANUAL_DIFFS.map(d=>"<tr><td>"+esc(d.what)+"</td><td>"+esc(d.en)+"</td><td>"+esc(d.jp)+"</td><td>"+esc(d.status)+"</td><td>"+esc(d.how)+"</td></tr>").join("");
   $("hyp").innerHTML=HYPOTHESES.map(h=>"<tr><td>"+esc(h.status)+"</td><td class='n'>"+(h.cc?h.cc.join(", "):"—")+"</td><td>"+esc(h.text)+"</td></tr>").join("");
 }
 

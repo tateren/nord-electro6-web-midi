@@ -60,7 +60,7 @@ test("cc-map.js の表が読み込まれ、UI が組み立てられる", async (
   // GROUPS の全項目（ドローバーを除く）が手動送信の行になる
   const n = w.eval("Object.values(GROUPS).reduce((a,g)=>a+g.length,0)");
   assert.equal($("allcc").querySelectorAll(".ccrow").length, n);
-  assert.equal(n, 68); // xlsx の CC リスト 82 行 − Bank 5 行 − ドローバー 9 行
+  assert.equal(n, 69); // マニュアル CC 表 83 行 − Bank 5 行 − ドローバー 9 行 + Drive の版違い 1 行
 });
 
 test("ポート自動選択と CC / PC の送信バイト", async () => {
@@ -154,4 +154,17 @@ test("2026-12-03 の実測（ドローバー 0,16,…,112,127）がスナップ�
     }
   }
   assert.ok($("hyp").textContent.includes("実測で否定"));
+});
+
+test("英語版の PC 範囲と版の食い違いが表示される", async () => {
+  const { w, $, midi } = await load();
+  assert.deepEqual([...$("pcType").options].map(o => o.value), ["0", "3", "4", "6"]);
+  assert.match($("pcHint").textContent, /EN p\.26 では LSB 0〜3、PC 0〜127。JP p\.24 では LSB 0〜25、PC 0〜15/);
+  $("pcType").value = "3"; $("pcType").dispatchEvent(new w.Event("change"));
+  assert.match($("pcHint").textContent, /JP p\.24 も同じ/);
+  assert.equal($("diffs").querySelectorAll("tr").length, 3);
+  // Drive は CC117 と CC101 の両方を送れる
+  const ccs = [...$("allcc").querySelectorAll(".cc")].map(e => e.textContent);
+  assert.ok(ccs.includes("CC117") && ccs.includes("CC101"));
+  assert.equal(w.eval("NAMES[117]"), "Amp/Spkr Drive（EN p.33: CC117）");
 });

@@ -1,9 +1,19 @@
 // Nord Electro 6 の CC 表と名前表。nord-electro6-web-midi.html から <script src> で読み込む。
 // file:// で動かすため JSON + fetch ではなく、グローバル定数として定義する。
-// 情報の区分: CC 番号とパラメーター名は「マニュアル記載」（p.29）。
+// 情報の区分: CC 番号とパラメーター名は「マニュアル記載」（JP p.29 / EN p.33。2 つの版で同じ。違う行はコメントで示す）。
 //   第3要素 "t" は ON/OFF 系とみなした UI 上の区分で、値の閾値は未実測。
 "use strict";
-// ---- CC 表（取扱説明書 p.29）。第3要素 "t" は ON/OFF 系 ----
+
+// ---- 出典（マニュアル）----
+// ページ番号は「JP p.29」「EN p.33」のように版を付けて書く。実機は OS v2.62 なので、EN が実機の OS に近い版。
+const SOURCES = {
+  JP:{title:"Nord Electro 6 ユーザー・マニュアル 日本語版", os:"v1.18", edition:"（記載なし。PDF のファイル名は v1.19）",
+      url:"https://www.nordkeyboards.jp/wp-content/uploads/2023/10/Nord-Electro-6_User-Manual_v1.19_JP.pdf"},
+  EN:{title:"Nord Electro 6 English User Manual", os:"v2.6x", edition:"J",
+      url:"https://assets.nordkeyboards.com/media/documents/9TIwqOJC/Nord%20Electro%206%20English%20User%20Manual%20v2.6x%20Edition%20J.pdf"},
+};
+
+// ---- CC 表 ----
 const DRAWBAR_LABELS = ["16'","5⅓'","8'","4'","2⅔'","2'","1⅗'","1⅓'","1'"];
 const DRAWBAR_COLOR  = ["brown","brown","white","white","black","white","black","black","white"];
 const GROUPS = {
@@ -14,7 +24,7 @@ const GROUPS = {
   "Effect 1":[["Effect 1 Enable",82,"t"],["Effect 1 Type",83],["Effect 1 Source",84],["Effect 1 Ctrl Ped",85,"t"],["Effect 1 Rate",86]],
   "Effect 2":[["Effect 2 Type",87],["Effect 2 Source",88],["Effect 2 Deep",89,"t"],["Effect 2 Rate",90],["Effect 2 Enable",91,"t"]],
   "Delay":[["Delay Source",92],["Delay Amount",93],["Delay Rate",94],["Delay Feedback",95],["Delay Enable",97,"t"],["Delay Ping-pong",98,"t"]],
-  "Amp/Spkr":[["Amp/Spkr Type",100],["Amp/Spkr Drive",101],["Amp/Spkr Enable",118,"t"],["Amp/Spkr Source",119]],
+  "Amp/Spkr":[["Amp/Spkr Type",100],["Amp/Spkr Drive（EN p.33: CC117）",117],["Amp/Spkr Drive（JP p.29: CC101）",101],["Amp/Spkr Enable",118,"t"],["Amp/Spkr Source",119]],
   "EQ":[["EQ Bass",102],["EQ Mid",103],["EQ Treble",104],["EQ Enable",105,"t"],["EQ Source",106],["EQ Mid Frequency",107]],
   "Rotary":[["Rotary Speed",108]],
   "Reverb":[["Reverb Bright",112,"t"],["Reverb Amount",113],["Reverb Type",115],["Reverb Enable",116,"t"]]
@@ -22,6 +32,29 @@ const GROUPS = {
 const NAMES = {0:"Bank Select MSB",32:"Bank Select LSB"};
 for (let i=0;i<9;i++) NAMES[16+i] = "Organ Drawbar "+(i+1);
 for (const g of Object.values(GROUPS)) for (const [n,cc] of g) NAMES[cc]=n;
+
+// ---- プログラムチェンジ / バンク・セレクト（EN p.26、JP p.24）----
+// MSB で種別を区別するのは両版で同じ。LSB と PC の範囲は版で違う。X はメモリ内のピアノ数 / サンプル数
+const PC_TYPES = [
+  {msb:0, name:"プログラム", en:{lsb:"0〜3",  pc:"0〜127"}, jp:{lsb:"0〜25", pc:"0〜15"},
+   note:"EN p.26: LSB 1 つで 8 バンクを指す。LSB 0 で PC 0〜15 はバンク A、16〜31 はバンク B … H まで。LSB 1 でバンク I〜P。"+
+        "バンクは A〜Z の 26 個、各 16 プログラム（11〜44）。バンク内の PC と 11〜44 の並びは記載なし"},
+  {msb:3, name:"ピアノ",     en:{lsb:"0〜5",  pc:"0〜X"},   jp:{lsb:"0〜5",  pc:"0〜X"}, note:""},
+  {msb:4, name:"サンプル",   en:{lsb:"0〜X",  pc:"0〜49"},  jp:{lsb:"0〜X",  pc:"0〜49"}, note:""},
+  {msb:6, name:"ライブ",     en:{lsb:"0",     pc:"0〜7"},   jp:{lsb:"0〜1",  pc:"0〜3"},
+   note:"ライブ・プログラムは 8 個（A:1〜4、B:1〜4。EN p.9）"},
+];
+
+// ---- マニュアルの版による食い違い ----
+// どちらもマニュアル記載。実機（OS v2.62）でどちらが正しいかは実測で決める。決まったら status と measured を更新する
+const MANUAL_DIFFS = [
+  {id:"amp-drive-cc", what:"Amp/Spkr Drive の CC 番号", jp:"CC101（JP p.29）", en:"CC117（EN p.33）", status:"未実測",
+   how:"実機の DRIVE ノブを回し、届く CC 番号を見る"},
+  {id:"program-pc-range", what:"プログラムの Bank LSB / PC の範囲", jp:"LSB 0〜25、PC 0〜15（JP p.24）", en:"LSB 0〜3、PC 0〜127（EN p.26）", status:"未実測",
+   how:"実機でプログラムを切り替え、届く LSB と PC を見る"},
+  {id:"live-pc-range", what:"ライブの Bank LSB / PC の範囲", jp:"LSB 0〜1、PC 0〜3（JP p.24）", en:"LSB 0、PC 0〜7（EN p.26）", status:"未実測",
+   how:"ライブ・プログラムを切り替え、届く LSB と PC を見る"},
+];
 
 // ---- 実測（MEASURED）----
 // 実機で測った結果だけを書く。1 件 = 1 回の測定。新しい測定は末尾に追記し、古いものは消さない。
@@ -55,11 +88,13 @@ const HYPOTHESES = [
   {id:"toggle-0-127", cc:null, status:"未検証",
    text:"ON/OFF 系の CC は 0 で OFF、127 で ON になる。手動送信の「0 / 127」ボタンはこの仮定による"},
   {id:"bank-select-msb", cc:[0], status:"未検証",
-   text:"p.29 の Bank Select 行に印字された 0/6/3/4 は MSB の値（p.24 の表と照合した解釈）"},
+   text:"CC 表（JP p.29 / EN p.33）の Bank Select 行に印字された 0/6/3/4 は MSB の値（JP p.24 / EN p.26 の表と照合した解釈）"},
   {id:"piano-lsb-category", cc:[32], status:"未検証",
-   text:"ピアノの LSB 0〜5 は p.15 のカテゴリー 6 種に対応する（順序は未記載）"},
+   text:"ピアノの LSB 0〜5 は JP p.15 のカテゴリー 6 種に対応する（順序は未記載）"},
   {id:"live-pc", cc:null, status:"未検証",
-   text:"ライブの LSB 0〜1・PC 0〜3 は、ライブ・プログラム A:1〜4、B:1〜4 に対応する（p.8 からの推測）"},
+   text:"ライブの PC 0〜7 は、ライブ・プログラム A:1〜4、B:1〜4 にこの順で対応する（EN p.9・p.26 からの推測。JP p.24 では LSB 0〜1・PC 0〜3）"},
+  {id:"program-pc-order", cc:null, status:"未検証",
+   text:"バンク内の PC 0〜15 は、表示番号 11, 12, 13, 14, 21, … 44 の順に対応する（EN p.26 はバンク単位の割り当てまでしか書いていない）"},
 ];
 
 // 指定した CC の最新の実測（なければ null）。key を渡すと、その項目を持つ実測に限る
